@@ -9,6 +9,7 @@ use Illuminate\Http\JsonResponse;
 use App\Models\VerificationDocument;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\DB;
+
 class SpecialistVerificationController extends Controller
 {
     // Get pending specialist verification requests
@@ -55,8 +56,6 @@ class SpecialistVerificationController extends Controller
             $query->where('specialty', $filters['specialty']);
         }
 
-
-
         // Paginate results
         $perPage = $filters['per_page'] ?? 10;
 
@@ -94,7 +93,7 @@ class SpecialistVerificationController extends Controller
             ], 404);
         }
 
-        return Storage::disk('local')->response($path);
+        return Storage::response($path);
     }
 
 
@@ -110,6 +109,20 @@ class SpecialistVerificationController extends Controller
                 'message' => 'This verification request has already been reviewed.',
             ], 422);
         }
+
+        // Check if the specialist completed the profile.
+        if (blank($specialist->specialty) || blank($specialist->bio) || is_null($specialist->price)) {
+            return response()->json(['status' => 'error', 'message' => 'Specialist profile is incomplete.',], 422);
+        }
+
+        // Check if both required documents exist.
+        $uploadedTypes = $specialist->user->verificationDocuments()->where('status', 'pending')->pluck('documentType')->unique();
+
+        if (!$uploadedTypes->contains('id_card') || !$uploadedTypes->contains('license')) {
+
+            return response()->json(['status' => 'error', 'message' => 'Both ID card and license documents are required.',], 422);
+        }
+
 
         DB::transaction(function () use ($specialist) {
 

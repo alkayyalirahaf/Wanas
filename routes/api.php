@@ -11,6 +11,13 @@ use App\Http\Controllers\Api\Admin\UserManagementController;
 use App\Http\Controllers\Api\Admin\GroupManagementController;
 use App\Http\Controllers\Api\Admin\EventManagementController;
 use App\Http\Controllers\Api\Admin\PaymentManagementController;
+use App\Http\Controllers\Api\Auth\RegisterController;
+use App\Http\Controllers\Api\Auth\LoginController;
+use App\Http\Controllers\Api\Auth\AuthController;
+use App\Http\Controllers\Api\Specialist\SpecialistProfileController;
+use App\Http\Controllers\Api\Specialist\SpecialistDocumentController;
+use App\Http\Controllers\Api\Specialist\SpecialistSlotController;
+
 
 Route::get('/user', function (Request $request) {
     return $request->user();
@@ -81,3 +88,30 @@ Route::middleware(['auth:sanctum', 'admin'])->group(function () {
     Route::get('/admin/payments/{payment}', [PaymentManagementController::class, 'show']);
 });
 
+
+//specialist
+Route::middleware(['auth:sanctum', 'specialist'])->group(function () {
+
+    Route::put('/specialist/profile', [SpecialistProfileController::class, 'update']);
+    Route::post('/specialist/documents', [SpecialistDocumentController::class, 'store']);
+    //SpecialistSlotController
+    Route::post('/specialist/slots', [SpecialistSlotController::class, 'store']);
+    Route::get('/specialist/slots', [SpecialistSlotController::class, 'index']);
+    Route::put('/specialist/slots/{id}', [SpecialistSlotController::class, 'update']);
+    Route::delete('/specialist/slots/{id}', [SpecialistSlotController::class, 'destroy']);
+});
+
+
+
+
+//user
+Route::post('/register', [RegisterController::class, 'register']);
+Route::post('/login', [LoginController::class, 'login']);
+
+Route::middleware('auth:sanctum')->group(function () {
+
+    Route::get('/me', [AuthController::class, 'me']);
+    Route::post('/logout', [AuthController::class, 'logout']);
+
+
+});

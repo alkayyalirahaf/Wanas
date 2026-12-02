@@ -7,7 +7,42 @@ try {
 } catch {
   publicCurrentUser = null;
 }
+if (publicCurrentUser) {
+  // Hide registration links for logged-in users.
+  document.querySelectorAll('a[href="html/register.html"]').forEach((link) => {
+    link.hidden = true;
+  });
 
+  // Update the main call-to-action.
+  const startNowLink = document.querySelector('#start-now-link');
+
+  if (startNowLink) {
+    startNowLink.href = 'html/profile.html';
+    startNowLink.textContent = 'الذهاب إلى حسابي';
+  }
+
+  // Update the specialists card.
+  const specialistsCta = document.querySelector('#specialists-cta');
+
+  if (specialistsCta) {
+    specialistsCta.href = 'html/specialists.html';
+    specialistsCta.textContent = 'استكشف الأخصائيين';
+  }
+
+  // Update the section call-to-action.
+  const registerCta = document.querySelector('#landing-register-cta');
+
+  if (registerCta) {
+    registerCta.href = 'html/events.html';
+    registerCta.textContent = 'استكشف الفعاليات';
+    registerCta.hidden = false;
+  }
+}
+const startNowLink = document.querySelector('#start-now-link');
+
+if (startNowLink && publicCurrentUser) {
+  startNowLink.href = 'html/groups.html';
+}
 if (publicCurrentUser) {
   const loginLink = document.querySelector('#header-login');
   const registerLink = document.querySelector('#header-register');
@@ -23,10 +58,7 @@ if (publicCurrentUser) {
   }
   if (userMenu) userMenu.hidden = false;
 
-  logoutButton?.addEventListener('click', () => {
-    sessionStorage.removeItem('currentUser');
-    window.location.href = landingPageUrl;
-  });
+
 
   // A user's other tab can approve a facilitator application. Refresh this
   // tab's session from the shared users list and route newly approved users.

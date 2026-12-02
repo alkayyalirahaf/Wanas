@@ -21,7 +21,7 @@ class Booking extends Model
     }
     public function slot()
     {
-        return $this->belongsTo(SpecialistSlot::class, 'slotId');
+        return $this->belongsTo(SpecialistSlot::class, 'slotId')->withTrashed();
     }
     public function payments()
     {

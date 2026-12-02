@@ -1,17 +1,5 @@
-const USERS_KEY = 'users';
-const CURRENT_USER_KEY = 'currentUser';
 
-
-
-
-function readUsers() {
-  try {
-    const users = JSON.parse(localStorage.getItem(USERS_KEY) || '[]');
-    return Array.isArray(users) ? users : [];
-  } catch {
-    return [];
-  }
-}
+import { api } from './api.js';
 
 function showMessage(element, message, isSuccess = false) {
   element.textContent = message;
@@ -19,86 +7,117 @@ function showMessage(element, message, isSuccess = false) {
 }
 
 function redirectFor(user) {
-  if (user.role === 'admin') return 'admin.html';
-  if (user.role === 'facilitator') return 'organizer.html';
-  if (user.role === 'specialist' || user.role === 'owner') return 'provider.html';
+  if (user.role === 'specialist') return 'complete-profile.html';
+
   return '../index.html';
 }
 
+// Register
 const registerForm = document.querySelector('#register-form');
+
 if (registerForm) {
-  registerForm.addEventListener('submit', (event) => {
+  registerForm.addEventListener('submit', async (event) => {
     event.preventDefault();
+
     const message = document.querySelector('#register-message');
+
     if (!registerForm.reportValidity()) return;
 
     const formData = new FormData(registerForm);
-    const name = String(formData.get('name')).trim();
-    const email = String(formData.get('email')).trim().toLowerCase();
-    const password = String(formData.get('password'));
-    const role = String(formData.get('role'));
-    const users = readUsers();
 
-    if (users.some((user) => user.email.toLowerCase() === email)) {
-      showMessage(message, 'هذا البريد الإلكتروني مسجّل بالفعل. جرّب تسجيل الدخول.');
-      return;
-    }
-
-    const user = {
-      id: globalThis.crypto?.randomUUID?.() ?? `user-${Date.now()}-${Math.random().toString(16).slice(2)}`,
-      name,
-      email,
-      password,
-      role,
-      status: role === 'member' ? 'Active' : 'Pending',
+    const data = {
+      name: String(formData.get('name')).trim(),
+      email: String(formData.get('email')).trim().toLowerCase(),
+      password: String(formData.get('password')),
+      password_confirmation: String(formData.get('password_confirmation')),
+      role: String(formData.get('role')),
     };
 
-    users.push(user);
-    localStorage.setItem(USERS_KEY, JSON.stringify(users));
-    sessionStorage.setItem(CURRENT_USER_KEY, JSON.stringify(user));
-    window.location.assign(redirectFor(user));
+    try {
+      const response = await api.post('/register', data);
+      const { token, user } = response.data;
+
+      sessionStorage.setItem('userToken', token);
+      sessionStorage.setItem('currentUser', JSON.stringify(user));
+
+      showMessage(message, 'تم إنشاء الحساب بنجاح.', true);
+
+      window.location.assign(redirectFor(user));
+    } catch (error) {
+      const errors = error.response?.data?.errors;
+      const firstError = errors ? Object.values(errors)[0]?.[0] : null;
+
+      showMessage(
+        message,
+        firstError || error.response?.data?.message ||
+        'حدث خطأ أثناء إنشاء الحساب.'
+      );
+    }
   });
 }
 
+// Login
 const loginForm = document.querySelector('#login-form');
+
 if (loginForm) {
-  loginForm.addEventListener('submit', (event) => {
+  loginForm.addEventListener('submit', async (event) => {
     event.preventDefault();
+
     const message = document.querySelector('#login-message');
+
     if (!loginForm.reportValidity()) return;
 
     const formData = new FormData(loginForm);
-    const email = String(formData.get('email')).trim().toLowerCase();
-    const password = String(formData.get('password'));
-    const user = readUsers().find((candidate) => candidate.email.toLowerCase() === email && candidate.password === password);
 
-    if (!user) {
-      showMessage(message, 'البريد الإلكتروني أو كلمة المرور غير صحيحة.');
-      return;
-    }
+    const data = {
+      email: String(formData.get('email')).trim().toLowerCase(),
+      password: String(formData.get('password')),
+    };
 
-    sessionStorage.setItem(CURRENT_USER_KEY, JSON.stringify(user));
-    if ((user.role === 'specialist' || user.role === 'owner') && user.status === 'Rejected') {
-      showMessage(message, 'لم تتم الموافقة على الحساب بعد. يمكنك تحديث ملفك وإعادة تقديم الطلب.');
-      window.location.assign('complete-profile.html');
-      return;
+    try {
+      const response = await api.post('/login', data);
+      const { token, user } = response.data;
+
+      sessionStorage.setItem('userToken', token);
+      sessionStorage.setItem('currentUser', JSON.stringify(user));
+
+      showMessage(message, 'تم تسجيل الدخول بنجاح.', true);
+
+      window.location.assign(redirectFor(user));
+    } catch (error) {
+      showMessage(
+        message,
+        error.response?.data?.message || 'تعذّر تسجيل الدخول.'
+      );
     }
-    if ((user.role === 'specialist' || user.role === 'owner') && user.status === 'Pending') {
-      showMessage(message, 'حسابك قيد المراجعة. أكمل ملفك لإرسال مستندات التحقق.');
-    }
-    window.location.assign(redirectFor(user));
   });
 }
 
-// 
+// Logout
+const logoutButton = document.querySelector('#header-logout');
+
+if (logoutButton) {
+  logoutButton.addEventListener('click', async () => {
+    try {
+      await api.post('/logout');
+    } catch (error) {
+      console.error('Logout request failed:', error);
+    } finally {
+      sessionStorage.removeItem('userToken');
+      sessionStorage.removeItem('currentUser');
+
+     window.location.assign('/frontend/html/login.html');
+    }
+  });
+}
+
+// Specialist role hint
 const roleSelect = document.querySelector('#role');
 const roleHint = document.querySelector('#role-hint');
+
 if (roleSelect && roleHint) {
-  roleSelect.addEventListener('change', (e) => {
-    if (e.target.value === 'specialist' || e.target.value === 'owner') {
-      roleHint.style.display = 'block';
-    } else {
-      roleHint.style.display = 'none';
-    }
+  roleSelect.addEventListener('change', () => {
+    roleHint.style.display =
+      roleSelect.value === 'specialist' ? 'block' : 'none';
   });
 }

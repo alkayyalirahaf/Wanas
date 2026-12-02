@@ -15,7 +15,11 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->alias([
             'admin' => \App\Http\Middleware\EnsureAdmin::class,
+            'specialist' => \App\Http\Middleware\EnsureSpecialist::class,
+
         ]);
+
+
     })
     ->withExceptions(function (Exceptions $exceptions) {
         //

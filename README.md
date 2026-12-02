@@ -15,6 +15,13 @@ Wanas focuses on building supportive communities based on shared experiences, su
 
 The platform aims to make peer support and access to professional guidance more accessible.
 
+
+## Project Resources
+
+- **UI/UX Design:** [View Figma Design](https://www.figma.com/make/Gq6N4mb7FJUrGDMxP5zNs0/Support?t=rxKgiYZ9rN7DgiaS-1)
+- **Project Management:** [View Trello Board](https://trello.com/invite/b/6b0aaf22d0292717dee16c4e/ATTI0e2837076e4944f414c60d28623d85935EA9983C/wanas-project-management)
+- **Presentaion LINK:** [https://docs.google.com/presentation/d/1-eXgh3WvvJwwIB63BREFHRpE9WHrXXly/edit?usp=sharing&ouid=104954970071650914362&rtpof=true&sd=true]
+
 ## Tech Stack
 
 ### Backend

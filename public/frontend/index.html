@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="ونس مساحة آمنة للدعم النفسي والمجتمعي، تربطك بالمجموعات والأخصائيين المناسبين لك.">
+  <title>ونس | مساحة للدعم والطمأنينة</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+  <script type="module" src="js/auth.js"></script>
+</head>
+
+<body>
+  <header class="site-header">
+    <a class="brand" href="index.html" aria-label="ونس، الصفحة الرئيسية">
+      <span class="brand-mark" aria-hidden="true">ونس</span>
+    </a>
+    <nav class="main-nav" aria-label="التنقل الرئيسي">
+      <a class="nav-link nav-link--active" href="index.html" aria-current="page">الرئيسية</a>
+      <a class="nav-link" href="html/groups.html">المجموعات</a>
+      <a class="nav-link" href="html/events.html">الفعاليات</a>
+      <a class="nav-link" href="html/specialists.html">الأخصائيون</a>
+      <a class="nav-link" href="html/ai-assistant.html">المساعد الذكي</a>
+    </nav>
+    <div class="header-actions">
+      <a class="nav-link" href="#" aria-label="الإشعارات" title="الإشعارات">🔔</a>
+      <a class="nav-link" id="header-login" href="html/login.html">تسجيل الدخول</a>
+      <a class="button" id="header-register" href="html/register.html">إنشاء حساب</a>
+      <div id="header-user" hidden>
+        <a class="nav-link" id="header-profile" href="#"></a>
+        <button class="button button--secondary" id="header-logout" type="button">تسجيل خروج</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero container" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow">خطوتك نحو مساحة آمنة</p>
+        <h1 id="hero-title">ونس... لأن رحلتك تستحق من يرافقك</h1>
+        <p class="hero-lede">مكان يجمعك بأشخاص يفهمونك، ومجموعات داعمة، وأخصائيين يساعدونك على المضي بخطوات تناسبك.</p>
+        <div class="button-row">
+          <a class="button" id="start-now-link" href="html/register.html">ابدأ الآن</a> <a
+            class="button button--secondary" href="html/groups.html">تصفح المجموعات</a>
+        </div>
+        <p class="microcopy">خذ وقتك. كل بداية صغيرة لها معنى.</p>
+      </div>
+      <div class="image-placeholder" role="img" aria-label="تصميم تجريدي هادئ يرمز إلى التواصل والدعم">
+        <span>معاً، تصبح الخطوات أخف</span>
+      </div>
+    </section>
+
+
+    <section class="section container" id="why-us" aria-labelledby="groups-title">
+      <div class="section-heading section-heading--center">
+        <div>
+          <p class="eyebrow">دعم يناسبك</p>
+          <h2 id="groups-title">اختر المساحة الأقرب إليك</h2>
+          <p>تعرّف على طرق مختلفة للحصول على الدعم، وابدأ بما يشعرك بالراحة.</p>
+        </div>
+      </div>
+      <div class="card-grid--three">
+        <article class="card">
+          <div class="image-placeholder image-placeholder--compact" role="img"
+            aria-label="ألوان هادئة تمثل مجموعة داعمة"></div>
+          <div class="card-body">
+            <span class="tag">مجتمع داعم</span>
+            <h3>مجموعات تشبهك</h3>
+            <p>تواصل مع أشخاص يشاركونك تجارب واهتمامات متقاربة في بيئة تحترم الجميع.</p>
+            <div class="card-meta"><span>مساحة للحوار والتواصل</span><a href="html/groups.html">اكتشف المزيد</a></div>
+          </div>
+        </article>
+        <article class="card" id="specialists">
+          <div class="image-placeholder image-placeholder--compact" role="img" aria-label="ألوان هادئة تمثل جلسة إرشاد">
+          </div>
+          <div class="card-body">
+            <span class="tag">إرشاد متخصص</span>
+            <h3>أخصائيون موثوقون</h3>
+            <p>تعرّف على مختصين يقدمون لك مساحة مهنية وآمنة للاستماع والعمل على احتياجاتك.</p>
+            <div class="card-meta"><span>دعم بخطوات تناسبك</span><a href="html/specialists.html">اكتشف المزيد</a></div>
+          </div>
+        </article>
+        <article class="card">
+          <div class="image-placeholder image-placeholder--compact" role="img"
+            aria-label="ألوان هادئة تمثل فعالية مجتمعية"></div>
+
+          <div class="card-body">
+            <span class="tag">أنشطة ولقاءات</span>
+            <h3>الفعاليات</h3>
+            <p>اكتشف الفعاليات والأنشطة التي ينظمها مقدمو المجتمعات والأخصائيون، وشارك في اللقاءات التي تناسب اهتماماتك.
+            </p>
+            <div class="card-meta">
+              <span>تجارب ولقاءات مفيدة</span>
+              <a href="html/events.html">استكشف الفعاليات</a>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section id="how-it-works" class="section section--bordered" aria-labelledby="steps-title">
+      <div class="container">
+        <div class="section-heading section-heading--center">
+          <div>
+            <p class="eyebrow">ببساطة وراحة</p>
+            <h2 id="steps-title">كيف تبدأ مع ونس؟</h2>
+          </div>
+        </div>
+        <div class="steps">
+          <article class="step"><span aria-hidden="true">١</span>
+            <h3>أنشئ حسابك</h3>
+            <p>ابدأ بحسابك لتصل إلى مجتمع ونس ومساحاته الداعمة.</p>
+          </article>
+          <article class="step"><span aria-hidden="true">٢</span>
+            <h3>اختر الدعم المناسب</h3>
+            <p>استكشف المجموعات أو تعرّف على الأخصائيين والمساحات.</p>
+          </article>
+          <article class="step"><span aria-hidden="true">٣</span>
+            <h3>ابدأ رحلتك</h3>
+            <p>تقدّم بالوتيرة التي تناسبك، وخذ الخطوة التالية حين تكون مستعداً.</p>
+          </article>
+        </div>
+
+        <div class="section-heading section-heading--center" style="margin-top: 25px;">
+          <a class="button" id="landing-register-cta" href="html/register.html">أنشئ حسابك اليوم</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-brand">
+      <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">ونس</span></a>
+      <p>مساحة آمنة للتواصل والدعم، لأنك تستحق أن تجد من يسمعك ويرافقك.</p>
+    </div>
+    <div><strong>استكشف</strong><a href="html/groups.html">المجموعات</a><a href="html/events.html">الفعاليات</a><a
+        href="html/specialists.html">الأخصائيون</a></div>
+    <div><strong>حسابك</strong><a href="html/login.html">تسجيل الدخول</a><a href="html/register.html">إنشاء حساب</a>
+    </div>
+    <div><strong>ونس</strong><a href="#why-us">لماذا نحن ؟</a><a href="#how-it-works">كيف تبدأ ؟</a><a
+        href="mailto:hello@wanas.example">تواصل معنا</a></div>
+    <p class="footer-bottom">© 2026 ونس. جميع الحقوق محفوظة.</p>
+  </footer>
+  <script src="js/public-navbar.js"></script>
+</body>
+
+</html>
