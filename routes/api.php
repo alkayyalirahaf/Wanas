@@ -17,6 +17,8 @@ use App\Http\Controllers\Api\Auth\AuthController;
 use App\Http\Controllers\Api\Specialist\SpecialistProfileController;
 use App\Http\Controllers\Api\Specialist\SpecialistDocumentController;
 use App\Http\Controllers\Api\Specialist\SpecialistSlotController;
+use App\Http\Controllers\Api\Specialist\BookingController;
+use App\Http\Controllers\Api\Specialist\SpecialistEventController;
 
 
 Route::get('/user', function (Request $request) {
@@ -99,6 +101,15 @@ Route::middleware(['auth:sanctum', 'specialist'])->group(function () {
     Route::get('/specialist/slots', [SpecialistSlotController::class, 'index']);
     Route::put('/specialist/slots/{id}', [SpecialistSlotController::class, 'update']);
     Route::delete('/specialist/slots/{id}', [SpecialistSlotController::class, 'destroy']);
+    //BookingController
+    Route::get('/specialist/bookings', [BookingController::class, 'index']);
+    Route::get('/specialist/bookings/{id}', [BookingController::class, 'show']);
+    //SpecialistEventController
+    Route::post('/specialist/events', [SpecialistEventController::class, 'store']);
+    Route::get('/specialist/events', [SpecialistEventController::class, 'index']);
+    Route::get('/specialist/events/{id}', [SpecialistEventController::class, 'show']);
+    Route::get('/specialist/events/{id}', [SpecialistEventController::class, 'update']);
+    Route::delete('/specialist/events/{id}', [SpecialistEventController::class, 'destroy']);
 });
 
 

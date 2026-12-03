@@ -9,7 +9,8 @@ class Booking extends Model
     protected $guarded = ['id'];
     protected function casts(): array
     {
-        return ['startsAt' => 'datetime', 'endsAt' => 'datetime', 'amount' => 'decimal:2', 'platformCommission' => 'decimal:2', 'providerAmount' => 'decimal:2'];
+        return ['startsAt' => 'datetime', 'endsAt' => 'datetime','canceledAt' => 'datetime' ,
+         'amount' => 'decimal:2', 'platformCommission' => 'decimal:2', 'providerAmount' => 'decimal:2'];
     }
     public function user()
     {
