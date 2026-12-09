@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Auth\Events\Registered;
 
 
 class RegisterController extends Controller
@@ -41,7 +42,10 @@ class RegisterController extends Controller
 
             return $user;
         });
-        
+
+        // Send email verification notification
+        event(new Registered($user));
+
         $token = $user->createToken('auth-token')->plainTextToken;
 
         return response()->json([

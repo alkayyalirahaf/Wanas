@@ -19,11 +19,9 @@ use App\Http\Controllers\Api\Specialist\SpecialistDocumentController;
 use App\Http\Controllers\Api\Specialist\SpecialistSlotController;
 use App\Http\Controllers\Api\Specialist\BookingController;
 use App\Http\Controllers\Api\Specialist\SpecialistEventController;
-
-
-Route::get('/user', function (Request $request) {
-    return $request->user();
-})->middleware('auth:sanctum');
+use App\Http\Controllers\Api\User\ProfileController;
+use App\Http\Controllers\Api\User\BookingController as UserBookingController;;
+use App\Http\Controllers\Api\StripeWebhookController;
 
 
 
@@ -91,38 +89,88 @@ Route::middleware(['auth:sanctum', 'admin'])->group(function () {
 });
 
 
-//specialist
+
+//users 
+Route::
+post('/register', [RegisterController::class, 'register']);
+Route::post('/login', [LoginController::class, 'login']);
+
+
+// Specialist
 Route::middleware(['auth:sanctum', 'specialist'])->group(function () {
 
+    // Profile and Documents
     Route::put('/specialist/profile', [SpecialistProfileController::class, 'update']);
     Route::post('/specialist/documents', [SpecialistDocumentController::class, 'store']);
-    //SpecialistSlotController
-    Route::post('/specialist/slots', [SpecialistSlotController::class, 'store']);
-    Route::get('/specialist/slots', [SpecialistSlotController::class, 'index']);
-    Route::put('/specialist/slots/{id}', [SpecialistSlotController::class, 'update']);
-    Route::delete('/specialist/slots/{id}', [SpecialistSlotController::class, 'destroy']);
-    //BookingController
+
+    // Protected Specialist Operations
+    Route::middleware('verified')->group(function () {
+
+        // Specialist Slots
+        Route::post('/specialist/slots', [SpecialistSlotController::class, 'store']);
+        Route::get('/specialist/slots', [SpecialistSlotController::class, 'index']);
+        Route::put('/specialist/slots/{id}', [SpecialistSlotController::class, 'update']);
+        Route::delete('/specialist/slots/{id}', [SpecialistSlotController::class, 'destroy']);
+
+        // Specialist Events
+        Route::post('/specialist/events', [SpecialistEventController::class, 'store']);
+        Route::get('/specialist/events', [SpecialistEventController::class, 'index']);
+        Route::get('/specialist/events/{id}', [SpecialistEventController::class, 'show']);
+        Route::put('/specialist/events/{id}', [SpecialistEventController::class, 'update']);
+        Route::delete('/specialist/events/{id}', [SpecialistEventController::class, 'destroy']);
+    });
+
+    // Specialist Bookings
     Route::get('/specialist/bookings', [BookingController::class, 'index']);
     Route::get('/specialist/bookings/{id}', [BookingController::class, 'show']);
-    //SpecialistEventController
-    Route::post('/specialist/events', [SpecialistEventController::class, 'store']);
-    Route::get('/specialist/events', [SpecialistEventController::class, 'index']);
-    Route::get('/specialist/events/{id}', [SpecialistEventController::class, 'show']);
-    Route::get('/specialist/events/{id}', [SpecialistEventController::class, 'update']);
-    Route::delete('/specialist/events/{id}', [SpecialistEventController::class, 'destroy']);
+    Route::put('/specialist/bookings/{id}/cancel', [BookingController::class, 'cancel']);
 });
 
 
-
-
 //user
-Route::post('/register', [RegisterController::class, 'register']);
-Route::post('/login', [LoginController::class, 'login']);
+
 
 Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('/me', [AuthController::class, 'me']);
-    Route::post('/logout', [AuthController::class, 'logout']);
+
+//profilecontroller
+
+    Route::get('/profile', [ProfileController::class, 'show']);
+    Route::put('/profile', [ProfileController::class, 'update']);
+    Route::put('/profile/password', [ProfileController::class, 'updatePassword']);
+
+
+//bookingcontroller
+
+Route::post('/bookings', [UserBookingController::class, 'store']);
+
+
+Route::post('/logout', [AuthController::class, 'logout']);
+
+
+// Email Verification
+Route::post('/email/verification-notification', function (Request $request) {
+
+    $user = $request->user();
+
+    if ($user->hasVerifiedEmail()) {
+        return response()->json([
+            'message' => 'Email is already verified.',
+        ], 200);
+    }
+
+    $user->sendEmailVerificationNotification();
+
+    return response()->json([
+        'message' => 'Verification link sent successfully.',
+    ], 200);
+
+})->middleware('throttle:6,1');
 
 
 });
+
+
+
+Route::post('/stripe/webhook', [StripeWebhookController::class, 'handle']);

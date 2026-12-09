@@ -9,7 +9,7 @@ class Payment extends Model
      protected $guarded = ['id'];
     protected function casts(): array
     {
-        return ['amount' => 'decimal:2', 'platformFee' => 'decimal:2'];
+        return ['amount' => 'decimal:2', 'platformFee' => 'decimal:2' ,'expiresAt' => 'datetime','refundedAt' => 'datetime',];
     }
     public function booking()
     {
