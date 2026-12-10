@@ -30,7 +30,6 @@ class Group extends Model
         return $this->hasMany(Event::class, 'groupId');
     }
 
-
     // Admin who deleted this group.
     public function deletedByAdmin()
     {

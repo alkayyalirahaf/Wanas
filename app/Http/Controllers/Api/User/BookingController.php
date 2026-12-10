@@ -8,8 +8,8 @@ use App\Models\SpecialistSlot;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Models\Payment;
-
-
+use App\Services\StripeRefundService;
+use Illuminate\Support\Facades\Log;
 class BookingController extends Controller
 {
 
@@ -136,5 +136,105 @@ class BookingController extends Controller
             'client_secret' => $intent->client_secret,
         ], 201);
     }
+
+//
+    public function cancel(Request $request, $id)
+    {
+        $validated = $request->validate([
+            'cancellationReason' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $result = DB::transaction(function () use ($request, $id, $validated) {
+
+            $booking = Booking::where('userId', $request->user()->id)
+                ->lockForUpdate()
+                ->find($id);
+
+            if (!$booking) {
+                return [
+                    'error' => response()->json([
+                        'message' => 'Booking not found.',
+                    ], 404),
+                ];
+            }
+
+            if ($booking->status !== 'Confirmed') {
+                return [
+                    'error' => response()->json([
+                        'message' => 'Only confirmed bookings can be canceled.',
+                    ], 422),
+                ];
+            }
+
+            if ($booking->startsAt->lessThanOrEqualTo(now()->addHours(24))) {
+                return [
+                    'error' => response()->json([
+                        'message' => 'Bookings can only be canceled more than 24 hours before the session.',
+                    ], 422),
+                ];
+            }
+
+            $payment = Payment::where('bookingId', $booking->id)
+                ->lockForUpdate()
+                ->first();
+
+            $booking->update([
+                'status' => 'Canceled',
+                'canceledBy' => 'Member',
+                'cancellationReason' => $validated['cancellationReason'] ?? null,
+                'canceledAt' => now(),
+            ]);
+
+            $slot = SpecialistSlot::withTrashed()
+                ->whereKey($booking->slotId)
+                ->lockForUpdate()
+                ->first();
+
+            if ($slot) {
+                $slot->update(['isBooked' => false]);
+            }
+
+            return [
+                'booking' => $booking,
+                'payment' => $payment,
+            ];
+        });
+
+        if (isset($result['error'])) {
+            return $result['error'];
+        }
+
+        $booking = $result['booking'];
+        $payment = $result['payment'];
+
+        if ($payment && $payment->status === 'succeeded') {
+            app(StripeRefundService::class)->refund($payment);
+
+        } elseif (
+            $payment &&
+            $payment->status === 'pending' &&
+            $payment->stripePaymentIntentId
+        ) {
+            try {
+                \Stripe\Stripe::setApiKey(config('services.stripe.secret'));
+
+                PaymentIntent::retrieve($payment->stripePaymentIntentId)->cancel();
+
+            } catch (\Throwable $exception) {
+                Log::error('Failed to cancel Stripe PaymentIntent after member cancellation.', [
+                    'booking_id' => $booking->id,
+                    'payment_id' => $payment->id,
+                    'error' => $exception->getMessage(),
+                ]);
+            }
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Booking canceled successfully.',
+            'data' => $booking->fresh(),
+        ], 200);
+    }
+
 }
 

@@ -20,9 +20,11 @@ use App\Http\Controllers\Api\Specialist\SpecialistSlotController;
 use App\Http\Controllers\Api\Specialist\BookingController;
 use App\Http\Controllers\Api\Specialist\SpecialistEventController;
 use App\Http\Controllers\Api\User\ProfileController;
-use App\Http\Controllers\Api\User\BookingController as UserBookingController;;
+use App\Http\Controllers\Api\User\BookingController as UserBookingController;
 use App\Http\Controllers\Api\StripeWebhookController;
-
+use App\Http\Controllers\Api\User\GroupController;
+use App\Http\Controllers\Api\Facilitator\GroupRequestsController;
+use App\Http\Controllers\Api\Facilitator\GroupController as FacilitatorGroupController;
 
 
 //admin
@@ -92,7 +94,7 @@ Route::middleware(['auth:sanctum', 'admin'])->group(function () {
 
 //users 
 Route::
-post('/register', [RegisterController::class, 'register']);
+    post('/register', [RegisterController::class, 'register']);
 Route::post('/login', [LoginController::class, 'login']);
 
 
@@ -128,49 +130,74 @@ Route::middleware(['auth:sanctum', 'specialist'])->group(function () {
 
 
 //user
-
-
 Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('/me', [AuthController::class, 'me']);
 
-//profilecontroller
+    //profilecontroller
 
     Route::get('/profile', [ProfileController::class, 'show']);
     Route::put('/profile', [ProfileController::class, 'update']);
     Route::put('/profile/password', [ProfileController::class, 'updatePassword']);
 
 
-//bookingcontroller
+    //bookingcontroller
 
-Route::post('/bookings', [UserBookingController::class, 'store']);
-
-
-Route::post('/logout', [AuthController::class, 'logout']);
+    Route::post('/bookings', [UserBookingController::class, 'store']);
+    Route::post('/bookings/{booking}/cancel', [UserBookingController::class, 'cancel']);
 
 
-// Email Verification
-Route::post('/email/verification-notification', function (Request $request) {
+    //Groups
+    Route::post('/groups/{id}/join', [GroupController::class, 'join']);
 
-    $user = $request->user();
+    Route::post('/logout', [AuthController::class, 'logout']);
 
-    if ($user->hasVerifiedEmail()) {
+
+    // Email Verification
+    Route::post('/email/verification-notification', function (Request $request) {
+
+        $user = $request->user();
+
+        if ($user->hasVerifiedEmail()) {
+            return response()->json([
+                'message' => 'Email is already verified.',
+            ], 200);
+        }
+
+        $user->sendEmailVerificationNotification();
+
         return response()->json([
-            'message' => 'Email is already verified.',
+            'message' => 'Verification link sent successfully.',
         ], 200);
-    }
 
-    $user->sendEmailVerificationNotification();
-
-    return response()->json([
-        'message' => 'Verification link sent successfully.',
-    ], 200);
-
-})->middleware('throttle:6,1');
+    })->middleware('throttle:6,1');
 
 
 });
 
+// Facilitator
+Route::middleware(['auth:sanctum', 'facilitator'])
+    ->prefix('facilitator')
+    ->group(function () {
+
+        // GroupsReq
+        Route::get('/requests', [GroupRequestsController::class, 'joinRequests']);
+        Route::get('/requests/{id}', [GroupRequestsController::class, 'showRequest']);
+        Route::patch('/requests/{id}/approve', [GroupRequestsController::class, 'approveRequest']);
+        Route::patch('/requests/{id}/reject', [GroupRequestsController::class, 'rejectRequest']);
+
+        //Groups
+        Route::get('/groups', [FacilitatorGroupController::class, 'index']);
+        Route::get('/groups/{id}', [FacilitatorGroupController::class, 'show']);
+        Route::post('/groups', [FacilitatorGroupController::class, 'store']);
+        Route::patch('/groups/{id}', [FacilitatorGroupController::class, 'update']);
+        Route::patch('/groups/{id}/archive', [FacilitatorGroupController::class, 'archive']);
+        Route::patch('/groups/{id}/restore', [FacilitatorGroupController::class, 'restore']);
+    });
+
+
+// Public routes
+Route::get('/groups', [GroupController::class, 'index']);
 
 
 Route::post('/stripe/webhook', [StripeWebhookController::class, 'handle']);
