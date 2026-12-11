@@ -53,6 +53,16 @@ class GroupController extends Controller
 
         $user = $request->user();
 
+        $existingMembership = Membership::where('userId', $user->id)
+            ->where('groupId', $group->id)
+            ->first();
+            
+        if ($existingMembership && !in_array($existingMembership->status, ['Rejected', 'Left'])) {
+            return response()->json([
+                'message' => 'You already have an active membership or pending request.',
+            ], 409);
+        }
+
         $requestMessage = "What brings you to this group?\n";
         $requestMessage .= $validated['reason'] . "\n\n";
 
@@ -82,6 +92,39 @@ class GroupController extends Controller
                 : 'Your join request has been submitted.',
             'membership' => $membership,
         ], 201);
+    }
+
+
+    public function myGroups()
+    {
+        $memberships = Membership::where('userId', auth()->id())
+            ->where('status', 'Active')
+            ->whereHas('group', function ($query) {
+                $query->where('status', 'Active');
+            })
+            ->with('group')
+            ->latest()
+            ->paginate(10);
+
+        return response()->json($memberships);
+    }
+
+
+
+    public function leaveGroup($id)
+    {
+        $membership = Membership::where('userId', auth()->id())
+            ->where('groupId', $id)
+            ->where('status', 'Active')
+            ->firstOrFail();
+
+        $membership->update([
+            'status' => 'Left',
+        ]);
+
+        return response()->json([
+            'message' => 'You have left the group successfully.',
+        ]);
     }
 
 }

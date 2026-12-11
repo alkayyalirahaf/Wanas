@@ -25,6 +25,8 @@ use App\Http\Controllers\Api\StripeWebhookController;
 use App\Http\Controllers\Api\User\GroupController;
 use App\Http\Controllers\Api\Facilitator\GroupRequestsController;
 use App\Http\Controllers\Api\Facilitator\GroupController as FacilitatorGroupController;
+use App\Http\Controllers\Api\User\EventController;
+use App\Http\Controllers\Api\Facilitator\EventController as FacilitatorEventController;
 
 
 //admin
@@ -148,7 +150,17 @@ Route::middleware('auth:sanctum')->group(function () {
 
 
     //Groups
+    Route::get('/my-groups', [GroupController::class, 'myGroups']);
     Route::post('/groups/{id}/join', [GroupController::class, 'join']);
+    Route::patch('/groups/{id}/leave', [GroupController::class, 'leaveGroup']);
+
+
+    //events 
+    Route::get('/events', [EventController::class, 'index']);
+    Route::post('/events/{id}/register', [EventController::class, 'register']);
+    Route::delete('/events/{id}/unregister', [EventController::class, 'unregister']);
+    Route::get('/my-events', [EventController::class, 'myEvents']);
+    Route::get('/events/{id}', [EventController::class, 'show']);
 
     Route::post('/logout', [AuthController::class, 'logout']);
 
@@ -193,6 +205,13 @@ Route::middleware(['auth:sanctum', 'facilitator'])
         Route::patch('/groups/{id}', [FacilitatorGroupController::class, 'update']);
         Route::patch('/groups/{id}/archive', [FacilitatorGroupController::class, 'archive']);
         Route::patch('/groups/{id}/restore', [FacilitatorGroupController::class, 'restore']);
+
+        // events
+        Route::get('/events', [FacilitatorEventController::class, 'index']);
+        Route::post('/events', [FacilitatorEventController::class, 'store']);
+        Route::get('/events/{id}', [FacilitatorEventController::class, 'show']);
+        Route::patch('/events/{id}', [FacilitatorEventController::class, 'update']);
+        Route::patch('/events/{id}/cancel', [FacilitatorEventController::class, 'cancel']);
     });
 
 
