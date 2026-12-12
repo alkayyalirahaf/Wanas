@@ -6,7 +6,7 @@ class Specialist extends Model
 {
     use HasFactory;
     protected $table = 'specialists';
-    protected $fillable = ['userId', 'specialty', 'bio', 'price', 'status'];
+    protected $fillable = ['userId', 'specialty', 'bio', 'price', 'status','city','address'];
     protected function casts(): array
     {
         return ['price' => 'decimal:2'];

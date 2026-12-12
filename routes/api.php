@@ -27,7 +27,8 @@ use App\Http\Controllers\Api\Facilitator\GroupRequestsController;
 use App\Http\Controllers\Api\Facilitator\GroupController as FacilitatorGroupController;
 use App\Http\Controllers\Api\User\EventController;
 use App\Http\Controllers\Api\Facilitator\EventController as FacilitatorEventController;
-
+use App\Http\Controllers\Api\User\AIAssistantController;
+use App\Http\Controllers\Api\User\SpecialistController;
 
 //admin
 Route::post('/admin/login', [AdminAuthController::class, 'login']);
@@ -148,6 +149,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/bookings', [UserBookingController::class, 'store']);
     Route::post('/bookings/{booking}/cancel', [UserBookingController::class, 'cancel']);
 
+    // Specialists
+    Route::get('/specialists', [SpecialistController::class, 'index']);
+    Route::get('/specialists/{id}', [SpecialistController::class, 'show']);
+    Route::get('/specialists/{id}/slots', [SpecialistController::class, 'slots']);
+
 
     //Groups
     Route::get('/my-groups', [GroupController::class, 'myGroups']);
@@ -161,6 +167,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/events/{id}/unregister', [EventController::class, 'unregister']);
     Route::get('/my-events', [EventController::class, 'myEvents']);
     Route::get('/events/{id}', [EventController::class, 'show']);
+
+
+    // AI Assistant
+    Route::post('/ai-assistant/chat', [AIAssistantController::class, 'send']);
 
     Route::post('/logout', [AuthController::class, 'logout']);
 

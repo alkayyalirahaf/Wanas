@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Api\Specialist;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Event;
-
+use Carbon\Carbon;
 class SpecialistEventController extends Controller
 {
     public function store(Request $request)
@@ -19,12 +19,12 @@ class SpecialistEventController extends Controller
             'startsAt' => ['required', 'date', 'after:now'],
             'endsAt' => ['required', 'date', 'after:startsAt'],
             'coverImageUrl' => ['nullable', 'url', 'max:255'],
-            'status' => ['sometimes', 'in:Draft,Published'],
+            'status' => 'Published',
         ]);
 
         $specialist = $request->user()->specialistProfile;
 
-        if (!$specialist || $specialist->status !== 'Active') {
+        if (!$specialist || $specialist->status !== 'active') {
             return response()->json([
                 'message' => 'Only active specialists can create events.',
             ], 403);
@@ -106,6 +106,7 @@ class SpecialistEventController extends Controller
     }
 
 
+
     public function update(Request $request, $id)
     {
         $validated = $request->validate([
@@ -130,11 +131,18 @@ class SpecialistEventController extends Controller
             ], 404);
         }
 
+        // Canceled events cannot be updated.
+        if ($event->status === 'Canceled') {
+            return response()->json([
+                'message' => 'Canceled events cannot be updated.',
+            ], 422);
+        }
+
         // Check the new start and end times together.
         $newStart = $validated['startsAt'] ?? $event->startsAt;
         $newEnd = $validated['endsAt'] ?? $event->endsAt;
 
-        if (now()->parse($newEnd)->lessThanOrEqualTo(now()->parse($newStart))) {
+        if (Carbon::parse($newEnd)->lessThanOrEqualTo(Carbon::parse($newStart))) {
             return response()->json([
                 'message' => 'Event end time must be after start time.',
             ], 422);
@@ -149,6 +157,15 @@ class SpecialistEventController extends Controller
                     'message' => "Capacity cannot be less than the current number of attendees ({$attendeesCount}).",
                 ], 422);
             }
+        }
+
+        // Prevent publishing expired events.
+        $newStatus = $validated['status'] ?? $event->status;
+
+        if ($newStatus === 'Published' && Carbon::parse($newEnd)->isPast()) {
+            return response()->json([
+                'message' => 'An expired event cannot be published.',
+            ], 422);
         }
 
         $event->update($validated);

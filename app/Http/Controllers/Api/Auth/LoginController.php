@@ -31,7 +31,10 @@ class LoginController extends Controller
             ], 403);
         }
 
-        if ($user->status !== 'Active') {
+        $isPendingSpecialist = $user->role === 'specialist'
+            && $user->status === 'Pending';
+
+        if ($user->status !== 'Active' && !$isPendingSpecialist) {
             return response()->json([
                 'message' => 'Your account is not active.',
                 'status' => $user->status,

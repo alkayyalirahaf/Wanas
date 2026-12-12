@@ -10,7 +10,7 @@ class EnsureSpecialist
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if ($request->user()->role !== 'specialist') {
+        if (!$request->user() || $request->user()->role !== 'specialist') {
             return response()->json([
                 'message' => 'Access denied. Specialists only.'
             ], 403);
@@ -19,3 +19,4 @@ class EnsureSpecialist
         return $next($request);
     }
 }
+
