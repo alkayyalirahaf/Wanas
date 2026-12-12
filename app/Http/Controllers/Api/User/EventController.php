@@ -10,7 +10,47 @@ use App\Models\Membership;
 use Illuminate\Support\Facades\DB;
 class EventController extends Controller
 {
-  
+    /**
+     * Published future events visible to the current visitor.
+     * Guests see standalone specialist events and active public groups;
+     * authenticated members also see private-group events they belong to.
+     */
+    private function visibleUpcomingEvents(?int $userId)
+    {
+        return Event::where('status', 'Published')
+            ->where('startsAt', '>', now())
+            ->where(function ($query) use ($userId) {
+                $query->where(function ($standaloneQuery) {
+                    $standaloneQuery->whereNull('groupId')
+                        ->whereHas('host', function ($hostQuery) {
+                            $hostQuery->whereNull('deleted_at')
+                                ->where('role', 'specialist')
+                                ->where('status', 'Active')
+                                ->whereHas('specialistProfile', function ($specialistQuery) {
+                                    $specialistQuery->where('status', 'active');
+                                });
+                        });
+                })
+                    ->orWhereHas('group', function ($groupQuery) use ($userId) {
+                        $groupQuery->whereNull('deleted_at')
+                            ->where('status', 'Active')
+                            ->where(function ($visibilityQuery) use ($userId) {
+                                $visibilityQuery->where('isPrivate', false);
+
+                                if ($userId !== null) {
+                                    $visibilityQuery->orWhere(function ($privateQuery) use ($userId) {
+                                        $privateQuery->where('isPrivate', true)
+                                            ->whereHas('memberships', function ($membershipQuery) use ($userId) {
+                                                $membershipQuery
+                                                    ->where('userId', $userId)
+                                                    ->where('status', 'Active');
+                                            });
+                                    });
+                                }
+                            });
+                    });
+            });
+    }
 
 public function index(Request $request)
 {
@@ -21,29 +61,7 @@ public function index(Request $request)
         'location' => ['nullable', 'string', 'max:255'],
     ]);
 
-    $query = Event::where('status', 'Published')
-        ->where('startsAt', '>', now())
-        ->where(function ($query) {
-            // Standalone events hosted by Specialists.
-            $query->whereNull('groupId')
-
-                // Events belonging to public groups.
-                ->orWhereHas('group', function ($groupQuery) {
-                    $groupQuery->where('isPrivate', false)
-                        ->where('status', 'Active');
-                })
-
-                // Events belonging to private groups.
-                ->orWhereHas('group', function ($groupQuery) {
-                    $groupQuery->where('isPrivate', true)
-                        ->where('status', 'Active')
-                        ->whereHas('memberships', function ($membershipQuery) {
-                            $membershipQuery
-                                ->where('userId', auth()->id())
-                                ->where('status', 'Active');
-                        });
-                });
-        });
+    $query = $this->visibleUpcomingEvents($request->user()?->id);
 
     // Search by event name.
     if (!empty($validated['eventName'])) {
@@ -207,22 +225,7 @@ public function index(Request $request)
 
     public function show($id)
     {
-        $event = Event::where('status', 'Published')
-            ->where('startsAt', '>', now())
-            ->where(function ($query) {
-                $query->whereNull('groupId')
-                    ->orWhereHas('group', function ($groupQuery) {
-                        $groupQuery->where('status', 'Active')
-                            ->where(function ($visibilityQuery) {
-                                $visibilityQuery->where('isPrivate', false)
-                                    ->orWhereHas('memberships', function ($membershipQuery) {
-                                        $membershipQuery
-                                            ->where('userId', auth()->id())
-                                            ->where('status', 'Active');
-                                    });
-                            });
-                    });
-            })
+        $event = $this->visibleUpcomingEvents(request()->user()?->id)
             ->with([
                 'group:id,title,isPrivate',
                 'host:id,name',

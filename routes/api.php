@@ -100,6 +100,13 @@ Route::
     post('/register', [RegisterController::class, 'register']);
 Route::post('/login', [LoginController::class, 'login']);
 
+// Public, read-only browsing for the landing page.
+Route::get('/specialists', [SpecialistController::class, 'index']);
+Route::get('/specialists/{id}', [SpecialistController::class, 'show']);
+Route::get('/events', [EventController::class, 'index']);
+Route::get('/events/{id}', [EventController::class, 'show']);
+Route::get('/groups', [GroupController::class, 'index']);
+
 
 // Specialist
 Route::middleware(['auth:sanctum', 'specialist'])->group(function () {
@@ -150,8 +157,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/bookings/{booking}/cancel', [UserBookingController::class, 'cancel']);
 
     // Specialists
-    Route::get('/specialists', [SpecialistController::class, 'index']);
-    Route::get('/specialists/{id}', [SpecialistController::class, 'show']);
     Route::get('/specialists/{id}/slots', [SpecialistController::class, 'slots']);
 
 
@@ -162,11 +167,9 @@ Route::middleware('auth:sanctum')->group(function () {
 
 
     //events 
-    Route::get('/events', [EventController::class, 'index']);
     Route::post('/events/{id}/register', [EventController::class, 'register']);
     Route::delete('/events/{id}/unregister', [EventController::class, 'unregister']);
     Route::get('/my-events', [EventController::class, 'myEvents']);
-    Route::get('/events/{id}', [EventController::class, 'show']);
 
 
     // AI Assistant
@@ -223,10 +226,6 @@ Route::middleware(['auth:sanctum', 'facilitator'])
         Route::patch('/events/{id}', [FacilitatorEventController::class, 'update']);
         Route::patch('/events/{id}/cancel', [FacilitatorEventController::class, 'cancel']);
     });
-
-
-// Public routes
-Route::get('/groups', [GroupController::class, 'index']);
 
 
 Route::post('/stripe/webhook', [StripeWebhookController::class, 'handle']);

@@ -13,6 +13,7 @@ class GroupController extends Controller
     public function index(Request $request)
     {
         $query = Group::where('status', 'Active')
+            ->where('isPrivate', false)
             ->withCount([
                 'memberships' => function ($query) {
                     $query->where('status', 'Active');

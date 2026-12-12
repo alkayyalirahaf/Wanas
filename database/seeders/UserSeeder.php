@@ -18,7 +18,6 @@ class UserSeeder extends Seeder
     public const FACILITATORS = [
         'facilitator.one@demo.wanas.test',
         'facilitator.two@demo.wanas.test',
-        'facilitator.three@demo.wanas.test',
     ];
 
     public const MEMBERS = [
@@ -27,32 +26,55 @@ class UserSeeder extends Seeder
         'member.three@demo.wanas.test',
         'member.four@demo.wanas.test',
         'member.five@demo.wanas.test',
-        'member.pending@demo.wanas.test',
-        'member.blocked@demo.wanas.test',
-        'member.rejected@demo.wanas.test',
     ];
 
     public function run(): void
     {
-        $password = Hash::make((string) env('WANAS_DEMO_PASSWORD', 'WanasDemo#2026'));
+        $password = Hash::make(
+            (string) env('WANAS_DEMO_PASSWORD', 'WanasDemo#2026')
+        );
 
-        foreach ([
+        $users = [
+            // Specialists
             [self::SPECIALISTS[0], 'د. سارة الخطيب', 'specialist', 'Pending'],
             [self::SPECIALISTS[1], 'د. ليان حداد', 'specialist', 'Active'],
             [self::SPECIALISTS[2], 'د. عمر النابلسي', 'specialist', 'Rejected'],
+
+            // Facilitators
             [self::FACILITATORS[0], 'ميساء العلي', 'facilitator', 'Active'],
             [self::FACILITATORS[1], 'نور الزعبي', 'facilitator', 'Active'],
-            [self::FACILITATORS[2], 'رنا منصور', 'facilitator', 'Active'],
+
+            // Members
             [self::MEMBERS[0], 'آدم حمدان', 'member', 'Active'],
             [self::MEMBERS[1], 'جنى عيسى', 'member', 'Active'],
             [self::MEMBERS[2], 'كريم شرف', 'member', 'Active'],
             [self::MEMBERS[3], 'تالا يوسف', 'member', 'Active'],
             [self::MEMBERS[4], 'رامي ناصر', 'member', 'Active'],
-            [self::MEMBERS[5], 'لمى سعيد', 'member', 'Pending'],
-            [self::MEMBERS[6], 'يزن فهد', 'member', 'Blocked'],
-            [self::MEMBERS[7], 'هبة مراد', 'member', 'Rejected'],
-        ] as [$email, $name, $role, $status]) {
-            $this->fixtureUser([
+        ];
+
+        foreach ($users as [$email, $name, $role, $status]) {
+            $existingUser = User::withTrashed()
+                ->where('email', $email)
+                ->first();
+
+            if ($existingUser) {
+                if (
+                    $existingUser->role !== $role ||
+                    $existingUser->status !== $status
+                ) {
+                    throw new LogicException(
+                        "Demo user [{$email}] has an unexpected role or status."
+                    );
+                }
+
+                if ($existingUser->trashed()) {
+                    $existingUser->restore();
+                }
+
+                continue;
+            }
+
+            User::create([
                 'name' => $name,
                 'email' => $email,
                 'phoneNumber' => fake()->unique()->numerify('+96279#######'),
@@ -61,31 +83,11 @@ class UserSeeder extends Seeder
                 'status' => $status,
                 'email_verified_at' => now(),
                 'bio' => match ($role) {
-                    'specialist' => 'يقدم دعمًا مهنيًا ضمن نطاق خبرته، ويكمل دعم الأقران ولا يحل محل الرعاية الطبية.',
-                    'facilitator' => 'أهتم بتيسير مساحة آمنة للحوار وتبادل الخبرات بين أعضاء المجتمع.',
-                    default => 'أبحث عن مساحة دعم آمنة لتبادل الخبرات مع أشخاص يمرون بتجربة مشابهة.',
+                    'specialist' => 'يقدم دعمًا مهنيًا ضمن نطاق خبرته.',
+                    'facilitator' => 'أهتم بتيسير مساحة آمنة للحوار وتبادل الخبرات.',
+                    default => 'أبحث عن مساحة دعم آمنة لتبادل الخبرات.',
                 },
             ]);
         }
-    }
-
-    private function fixtureUser(array $attributes): User
-    {
-        $user = User::withTrashed()->where('email', $attributes['email'])->first();
-
-        if ($user && ($user->role !== $attributes['role'] || $user->status !== $attributes['status'])) {
-            throw new LogicException("Demo email [{$attributes['email']}] already exists with a different role or status.");
-        }
-
-        if (! $user) {
-            $user = User::create($attributes);
-        }
-
-        // This email is an explicit fixture; unrelated soft-deleted users are never restored.
-        if ($user->trashed()) {
-            $user->restore();
-        }
-
-        return $user;
     }
 }

@@ -13,12 +13,7 @@ class DatabaseSeeder extends Seeder
             $this->call([
                 UserSeeder::class,
                 SpecialistSeeder::class,
-                GroupSeeder::class,
-                MembershipSeeder::class,
-                EventSeeder::class,
-                EventAttendeeSeeder::class,
-                BookingSeeder::class,
-                AdminSupportDataSeeder::class,
+              
             ]);
         });
     }

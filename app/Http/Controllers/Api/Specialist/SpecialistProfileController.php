@@ -33,3 +33,4 @@ public function update(Request $request)
         'specialist' => $specialist,
     ], 200);
 }
+}
