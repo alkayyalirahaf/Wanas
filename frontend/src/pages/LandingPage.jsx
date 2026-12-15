@@ -36,9 +36,9 @@ export default function LandingPage() {
         </section>
 
         <div className="landing-main-content">
-          <SpecialistsSection />
-          <GroupsSection />
-          <EventsSection />
+          <SpecialistsSection lazyLoad />
+          <GroupsSection lazyLoad />
+          <EventsSection lazyLoad />
 
           <section className="about-section" id="about">
             <div className="about-image-frame">

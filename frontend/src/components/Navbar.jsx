@@ -6,17 +6,17 @@ import '../styles/components/Navbar.css'
 
 const navigationLinks = [
   { label: 'الرئيسية', href: '/' },
-  { label: 'الأخصائيون', href: '#specialists' },
+  { label: 'الأخصائيون', href: '/specialists' },
   { label: 'القروبات', href: '/groups' },
-  { label: 'الفعاليات', href: '#events' },
+  { label: 'الفعاليات', href: '/events' },
   { label: 'عن ونس', href: '#about' },
 ]
 
 const memberNavigationLinks = [
   { label: 'الرئيسية', href: '/' },
-  { label: 'الأخصائيون', href: '#specialists' },
-  { label: 'المجموعات', href: '/groups' },
-  { label: 'الفعاليات', href: '#events' },
+  { label: 'الأخصائيون', href: '/specialists' },
+  { label: 'استكشف المجموعات', href: '/groups' },
+  { label: 'الفعاليات', href: '/events' },
   { label: 'المساعد الذكي', href: '#assistant' },
 ]
 
@@ -37,12 +37,19 @@ export default function Navbar() {
   const accountMenuRef = useRef(null)
   const accountMenuOpen = accountMenuLocation === location.key
   const isMember = isAuthenticated && user.role === 'member'
+  const homeHref = isAuthenticated ? rolePath(user.role) : '/'
   const visibleLinks = isMember ? memberNavigationLinks : navigationLinks
-  const accountHref = isAuthenticated ? rolePath(user.role) + (isMember ? '#account' : '') : '/login'
+  const accountHref = isAuthenticated ? '/account/profile' : '/login'
   const accountLabel = isAuthenticated ? accountLabels[user.role] || 'حسابي' : 'ابدأ رحلتك'
+  const memberAccountLinks = user?.role === 'member' ? [
+    { label: 'تفاصيل حسابي', href: accountHref },
+    { label: 'مجموعاتي', href: '/account/member/groups' },
+    { label: 'فعالياتي', href: `${rolePath('member')}#my-events` },
+    { label: 'حجوزاتي', href: '/account/member/bookings' },
+  ] : [{ label: 'تفاصيل حسابي', href: accountHref }]
 
   function getNavigationTarget(item) {
-    if (item.href === '/groups' || item.href === '/') return item.href
+    if (item.href.startsWith('/')) return item.href
     if (location.pathname === '/') return item.href
     if (isMember && ['#specialists', '#events', '#assistant'].includes(item.href)) {
       return `${rolePath(user.role)}${item.href}`
@@ -82,7 +89,7 @@ export default function Navbar() {
       // The existing logout flow clears the local session even if the API is unavailable.
     } finally {
       closeMenu()
-      navigate('/login', { replace: true })
+      navigate('/', { replace: true })
       setLogoutLoading(false)
     }
   }
@@ -90,7 +97,7 @@ export default function Navbar() {
   return (
     <header className="landing-navbar" dir="rtl">
       <div className="landing-navbar-inner">
-        <Link className="landing-brand" to="/" onClick={closeMenu} aria-label="ونس، الصفحة الرئيسية">
+        <Link className="landing-brand" to={homeHref} onClick={closeMenu} aria-label="ونس، الصفحة الرئيسية">
           <span className="landing-brand-mark" aria-hidden="true">و</span>
           <span>وَنَس</span>
         </Link>
@@ -109,7 +116,7 @@ export default function Navbar() {
         <nav id="landing-navigation" className={`landing-navigation${menuOpen ? ' is-open' : ''}`} aria-label="التنقل الرئيسي">
           <div className="landing-navigation-links">
             {visibleLinks.map((item) => (
-              <Link key={item.href} to={getNavigationTarget(item)} onClick={closeMenu}>{item.label}</Link>
+              <Link key={item.href} to={item.href === '/' ? homeHref : getNavigationTarget(item)} onClick={closeMenu}>{item.label}</Link>
             ))}
           </div>
           {isAuthenticated ? (
@@ -130,7 +137,7 @@ export default function Navbar() {
               </button>
               {accountMenuOpen && (
                 <div className="navbar-account-dropdown" role="menu">
-                  <Link to={accountHref} role="menuitem" onClick={closeMenu}>الحساب</Link>
+                  {memberAccountLinks.map((item) => <Link key={item.href} to={item.href} role="menuitem" onClick={closeMenu}>{item.label}</Link>)}
                   <button type="button" role="menuitem" onClick={handleLogout} disabled={logoutLoading}>
                     {logoutLoading ? 'جارٍ تسجيل الخروج…' : 'تسجيل الخروج'}
                   </button>

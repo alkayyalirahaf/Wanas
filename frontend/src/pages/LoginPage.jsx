@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import AuthLayout from '../layouts/AuthLayout'
 import FormMessage from '../components/FormMessage'
 import { getApiError } from '../components/apiMessages'
@@ -10,6 +10,10 @@ import { rolePath } from '../components/rolePath'
 export default function LoginPage({ admin = false }) {
   const { login, isAuthenticated, user } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
+  const returnPath = location.state?.from?.pathname
+    ? `${location.state.from.pathname}${location.state.from.search || ''}${location.state.from.hash || ''}`
+    : null
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -22,7 +26,7 @@ export default function LoginPage({ admin = false }) {
     setLoading(true)
     try {
       const account = await login(email, password, admin)
-      navigate(rolePath(account.role), { replace: true })
+      navigate(!admin && returnPath ? returnPath : rolePath(account.role), { replace: true })
     } catch (requestError) {
       setError(getApiError(requestError))
     } finally {

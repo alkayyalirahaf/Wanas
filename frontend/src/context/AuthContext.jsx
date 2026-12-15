@@ -37,6 +37,12 @@ export function AuthProvider({ children }) {
     saveSession(account, accessToken)
   }
 
+  function updateUser(updatedFields) {
+    const updatedUser = { ...user, ...updatedFields }
+    setUser(updatedUser)
+    localStorage.setItem('wanasSession', JSON.stringify({ user: updatedUser, token }))
+  }
+
   async function logout() {
     if (token) {
       const endpoint = user?.role === 'admin' ? '/admin/logout' : '/logout'
@@ -55,7 +61,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, token, isAuthenticated: Boolean(token && user), login, logout, completeRegistration }}>
+    <AuthContext.Provider value={{ user, token, isAuthenticated: Boolean(token && user), login, logout, completeRegistration, updateUser }}>
       {children}
     </AuthContext.Provider>
   )

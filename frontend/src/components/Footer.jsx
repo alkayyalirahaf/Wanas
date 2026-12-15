@@ -5,7 +5,7 @@ const navigationLinks = [
   { label: 'الرئيسية', to: '/' },
   { label: 'الأخصائيون', to: '/#specialists' },
   { label: 'المجموعات', to: '/groups' },
-  { label: 'الفعاليات', to: '/#events' },
+  { label: 'الفعاليات', to: '/events' },
 ]
 
 export default function Footer() {

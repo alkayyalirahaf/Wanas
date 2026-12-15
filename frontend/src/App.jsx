@@ -8,7 +8,19 @@ import RegisterPage from './pages/RegisterPage'
 import GroupsPage from './pages/GroupsPage'
 import FacilitatorApplicationPage from './pages/FacilitatorApplicationPage'
 import GroupDetailsPage from './pages/GroupDetailsPage'
+import MyGroupsPage from './pages/MyGroupsPage'
+import EventsPage from './pages/EventsPage'
+import ProfilePage from './pages/ProfilePage'
+import SpecialistsPage from './pages/SpecialistsPage'
+import SpecialistDetailsPage from './pages/SpecialistDetailsPage'
+import MyBookingsPage from './pages/MyBookingsPage'
 import { useAuth } from './context/authState'
+
+function HomePageRoute() {
+  const { isAuthenticated, user } = useAuth()
+  if (isAuthenticated) return <Navigate to={rolePath(user.role)} replace />
+  return <LandingPage />
+}
 
 function HomeRedirect() {
   const { isAuthenticated, user } = useAuth()
@@ -18,12 +30,18 @@ function HomeRedirect() {
 export default function App() {
   return (
     <Routes>
-      <Route path="/" element={<LandingPage />} />
+      <Route path="/" element={<HomePageRoute />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/admin/login" element={<LoginPage admin />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/groups" element={<GroupsPage />} />
       <Route path="/groups/:id" element={<GroupDetailsPage />} />
+      <Route path="/events" element={<EventsPage />} />
+      <Route path="/specialists" element={<SpecialistsPage />} />
+      <Route path="/specialists/:id" element={<SpecialistDetailsPage />} />
+      <Route path="/account/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
+      <Route path="/account/member/groups" element={<ProtectedRoute allowedRoles={['member']}><MyGroupsPage /></ProtectedRoute>} />
+      <Route path="/account/member/bookings" element={<ProtectedRoute allowedRoles={['member']}><MyBookingsPage /></ProtectedRoute>} />
       <Route path="/account/:role" element={<ProtectedRoute><AccountPage /></ProtectedRoute>} />
       <Route path="/account/member/facilitator-application" element={<ProtectedRoute allowedRoles={['member', 'facilitator']}><FacilitatorApplicationPage /></ProtectedRoute>} />
       <Route path="*" element={<HomeRedirect />} />
