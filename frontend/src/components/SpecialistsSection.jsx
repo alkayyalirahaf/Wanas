@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import axios from 'axios'
+import axiosInstance from '../api/axiosInstance'
 import { useAuth } from '../context/authState'
-import { API_URL } from '../context/apiConfig'
 import { rolePath } from './rolePath'
 import { getApiError } from './apiMessages'
 
@@ -22,7 +21,7 @@ export default function SpecialistsSection() {
   const { isAuthenticated, user } = useAuth()
 
   useEffect(() => {
-    axios.get(`${API_URL}/specialists`)
+    axiosInstance.get('/specialists', { skipAuth: true })
       .then((response) => setSpecialists(response.data?.data || []))
       .catch((requestError) => setError(getApiError(requestError)))
       .finally(() => setLoading(false))

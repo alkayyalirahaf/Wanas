@@ -147,21 +147,10 @@
 .assistant-cta:hover { border-color: #fffaf4; background: transparent; }
 
 /* Footer */
-.landing-footer { display: grid; grid-template-columns: 1.5fr .8fr .8fr; gap: 50px; padding: 48px max(24px, calc((100vw - 1240px) / 2)) 0; background: #302338; color: #f8efe5; }
-.footer-brand { display: inline-flex; align-items: center; gap: 9px; color: #fffaf4; font-size: 20px; font-weight: 800; text-decoration: none; }
-.footer-brand-mark { width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid rgb(233 220 203 / 45%); border-radius: 50%; color: #f0ad91; font-family: Georgia, serif; font-size: 21px; }
-.footer-brand-block > p { max-width: 310px; color: #c8bdca; font-size: 12px; line-height: 1.9; }
-.footer-column { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
-.footer-column h3 { margin: 0 0 6px; color: #e9dccb; font-size: 13px; }
-.footer-column a { color: #d4c9d4; font-size: 11px; text-decoration: none; }
-.footer-column a:hover { color: #f0ad91; }
-.footer-bottom { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 16px; padding: 17px 0; border-top: 1px solid rgb(233 220 203 / 20%); color: #b9acba; font-size: 10px; }
-
 @media (max-width: 1000px) {
   .landing-hero { gap: 45px; }
   .specialist-grid, .group-grid, .event-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .section-side-note { display: none; }
-  .landing-footer { gap: 35px; }
 }
 
 @media (max-width: 720px) {
@@ -186,8 +175,6 @@
   .assistant-orb { width: 76px; height: 76px; font-size: 43px; }
   .bubble-one { right: 1%; top: 19px; }
   .bubble-two { left: 0; bottom: 20px; }
-  .landing-footer { grid-template-columns: 1fr 1fr; gap: 30px 20px; padding: 35px 24px 0; }
-  .footer-brand-block { grid-column: 1 / -1; }
 }
 
 @media (max-width: 480px) {
@@ -202,5 +189,4 @@
   .specialist-card-top { min-height: 98px; }
   .group-cover, .event-cover { height: 190px; }
   .about-principles { grid-template-columns: 1fr; }
-  .footer-bottom { flex-direction: column; }
 }

@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import axios from 'axios'
+import axiosInstance from '../api/axiosInstance'
 import { useAuth } from '../context/authState'
-import { API_URL } from '../context/apiConfig'
 import { rolePath } from './rolePath'
 import { getApiError } from './apiMessages'
 
@@ -21,8 +20,7 @@ export default function EventsSection() {
   const { isAuthenticated, user, token } = useAuth()
 
   useEffect(() => {
-    const requestConfig = token ? { headers: { Authorization: `Bearer ${token}` } } : {}
-    axios.get(`${API_URL}/events`, requestConfig)
+    axiosInstance.get('/events')
       .then((response) => setEvents(response.data?.data || []))
       .catch((requestError) => setError(getApiError(requestError)))
       .finally(() => setLoading(false))

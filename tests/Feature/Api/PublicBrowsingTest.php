@@ -42,18 +42,23 @@ class PublicBrowsingTest extends TestCase
         $this->getJson("/api/specialists/{$blocked->id}")->assertNotFound();
     }
 
-    public function test_guests_can_browse_only_active_public_groups_with_existing_filters(): void
+    public function test_guests_can_browse_active_public_and_private_groups_with_existing_filters(): void
     {
         $public = Group::factory()->create(['title' => 'Public Care Circle', 'topic' => 'care']);
-        Group::factory()->privateGroup()->create(['title' => 'Private Care Circle', 'topic' => 'care']);
+        $private = Group::factory()->privateGroup()->create(['title' => 'Private Care Circle', 'topic' => 'care']);
         Group::factory()->archived()->create(['title' => 'Archived Care Circle', 'topic' => 'care']);
 
         $this->getJson('/api/groups?search=Care&topic=care')
             ->assertOk()
-            ->assertJsonPath('total', 1)
-            ->assertJsonPath('data.0.id', $public->id)
-            ->assertDontSee('Private Care Circle')
+            ->assertJsonPath('total', 2)
+            ->assertJsonFragment(['id' => $private->id, 'isPrivate' => true])
+            ->assertJsonFragment(['id' => $public->id, 'isPrivate' => false])
             ->assertDontSee('Archived Care Circle');
+
+        $this->getJson("/api/groups/{$private->id}")
+            ->assertOk()
+            ->assertJsonPath('data.isPrivate', true)
+            ->assertJsonMissingPath('data.members');
     }
 
     public function test_guests_can_browse_only_eligible_public_events(): void

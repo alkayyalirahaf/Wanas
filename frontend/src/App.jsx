@@ -5,6 +5,9 @@ import AccountPage from './pages/AccountPage'
 import LandingPage from './pages/LandingPage'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
+import GroupsPage from './pages/GroupsPage'
+import FacilitatorApplicationPage from './pages/FacilitatorApplicationPage'
+import GroupDetailsPage from './pages/GroupDetailsPage'
 import { useAuth } from './context/authState'
 
 function HomeRedirect() {
@@ -19,7 +22,10 @@ export default function App() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/admin/login" element={<LoginPage admin />} />
       <Route path="/register" element={<RegisterPage />} />
+      <Route path="/groups" element={<GroupsPage />} />
+      <Route path="/groups/:id" element={<GroupDetailsPage />} />
       <Route path="/account/:role" element={<ProtectedRoute><AccountPage /></ProtectedRoute>} />
+      <Route path="/account/member/facilitator-application" element={<ProtectedRoute allowedRoles={['member', 'facilitator']}><FacilitatorApplicationPage /></ProtectedRoute>} />
       <Route path="*" element={<HomeRedirect />} />
     </Routes>
   )

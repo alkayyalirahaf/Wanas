@@ -20,6 +20,7 @@ use App\Http\Controllers\Api\Specialist\SpecialistSlotController;
 use App\Http\Controllers\Api\Specialist\BookingController;
 use App\Http\Controllers\Api\Specialist\SpecialistEventController;
 use App\Http\Controllers\Api\User\ProfileController;
+use App\Http\Controllers\Api\User\FacilitatorApplicationController as MemberFacilitatorApplicationController;
 use App\Http\Controllers\Api\User\BookingController as UserBookingController;
 use App\Http\Controllers\Api\StripeWebhookController;
 use App\Http\Controllers\Api\User\GroupController;
@@ -106,6 +107,7 @@ Route::get('/specialists/{id}', [SpecialistController::class, 'show']);
 Route::get('/events', [EventController::class, 'index']);
 Route::get('/events/{id}', [EventController::class, 'show']);
 Route::get('/groups', [GroupController::class, 'index']);
+Route::get('/groups/{id}', [GroupController::class, 'show']);
 
 
 // Specialist
@@ -143,6 +145,10 @@ Route::middleware(['auth:sanctum', 'specialist'])->group(function () {
 Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('/me', [AuthController::class, 'me']);
+    Route::get('/my-facilitator-application', [MemberFacilitatorApplicationController::class, 'showMine']);
+
+    Route::post('/facilitator-applications', [MemberFacilitatorApplicationController::class, 'store'])
+        ->middleware('member');
 
     //profilecontroller
 
@@ -162,6 +168,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     //Groups
     Route::get('/my-groups', [GroupController::class, 'myGroups']);
+    Route::get('/groups/{id}/membership', [GroupController::class, 'membership']);
     Route::post('/groups/{id}/join', [GroupController::class, 'join']);
     Route::patch('/groups/{id}/leave', [GroupController::class, 'leaveGroup']);
 

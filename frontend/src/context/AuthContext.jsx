@@ -1,7 +1,6 @@
 import { useState } from 'react'
-import axios from 'axios'
+import axiosInstance from '../api/axiosInstance'
 import { AuthContext } from './authState'
-import { API_URL } from './apiConfig'
 
 
 function readSavedSession() {
@@ -25,7 +24,7 @@ export function AuthProvider({ children }) {
 
   async function login(email, password, isAdmin = false) {
     const endpoint = isAdmin ? '/admin/login' : '/login'
-    const response = await axios.post(`${API_URL}${endpoint}`, { email, password })
+    const response = await axiosInstance.post(endpoint, { email, password }, { skipAuth: true })
     const account = response.data.user || response.data.admin
     if (!isAdmin && account?.role === 'admin') {
       throw new Error('Please use the admin login page.')
@@ -42,9 +41,7 @@ export function AuthProvider({ children }) {
     if (token) {
       const endpoint = user?.role === 'admin' ? '/admin/logout' : '/logout'
       try {
-        await axios.post(`${API_URL}${endpoint}`, {}, {
-          headers: { Authorization: `Bearer ${token}` },
-        })
+        await axiosInstance.post(endpoint, {})
       } finally {
         setUser(null)
         setToken(null)

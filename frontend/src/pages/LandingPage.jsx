@@ -3,9 +3,10 @@ import Navbar from '../components/Navbar'
 import SpecialistsSection from '../components/SpecialistsSection'
 import GroupsSection from '../components/GroupsSection'
 import EventsSection from '../components/EventsSection'
+import Footer from '../components/Footer'
 import { useAuth } from '../context/authState'
 import { rolePath } from '../components/rolePath'
-import './LandingPage.css'
+import '../styles/pages/LandingPage.css'
 
 export default function LandingPage() {
   const { isAuthenticated, user } = useAuth()
@@ -26,7 +27,7 @@ export default function LandingPage() {
             <p>اكتشف دعماً مهنياً ومجتمعات قريبة من تجربتك. هنا تجد من يصغي إليك، ويمشي إلى جانبك، على وتيرتك.</p>
             <div className="landing-hero-actions">
               <Link className="button-plum" to={accountPath}>{isAuthenticated ? 'الانتقال إلى حسابك' : 'ابدأ رحلتك'}<span aria-hidden="true">←</span></Link>
-              <a className="button-text" href="#specialists">استكشف مساحات الدعم <span aria-hidden="true">↓</span></a>
+              <Link className="button-text" to="/groups">استكشف المجموعات <span aria-hidden="true">↓</span></Link>
             </div>
             <div className="hero-values"><span>إصغاء باحترام</span><i></i><span>مجتمع داعم</span><i></i><span>خطوات على وتيرتك</span></div>
           </div>
@@ -73,15 +74,7 @@ export default function LandingPage() {
           </section>
         </div>
       </main>
-      <footer className="landing-footer">
-        <div className="footer-brand-block">
-          <Link className="footer-brand" to="/"><span className="footer-brand-mark">و</span> وَنَس</Link>
-          <p>مساحة عربية للدعم المهني ومساندة الأقران، حيث تجد من يصغي إليك.</p>
-        </div>
-        <div className="footer-column"><h3>استكشف</h3><a href="#home">الرئيسية</a><a href="#specialists">الأخصائيون</a><a href="#groups">القروبات</a><a href="#events">الفعاليات</a><a href="#about">عن وَنَس</a></div>
-        <div className="footer-column"><h3>حسابك</h3><Link to="/register">إنشاء حساب</Link><Link to="/login">تسجيل الدخول</Link><a href="#assistant">مساعد وَنَس</a></div>
-        <div className="footer-bottom"><span>© {new Date().getFullYear()} وَنَس. جميع الحقوق محفوظة.</span><span>رعاية · مجتمع · تواصل</span></div>
-      </footer>
+      <Footer />
     </div>
   )
 }

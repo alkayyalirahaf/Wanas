@@ -78,6 +78,56 @@
 
 .landing-primary-cta span { font-size: 17px; }
 .landing-primary-cta:hover { border-color: #d9785d; background: #d9785d; }
+.navbar-account-menu { position: relative; flex: 0 0 auto; }
+.navbar-account-trigger {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 0 14px;
+  border: 1px solid #49324f;
+  border-radius: 4px;
+  background: #49324f;
+  color: #fffaf4;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.navbar-account-trigger:hover, .navbar-account-trigger[aria-expanded='true'] { border-color: #d9785d; background: #d9785d; }
+.navbar-account-trigger svg { width: 20px; height: 20px; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.account-menu-chevron { margin-inline-start: 3px; font-size: 17px; line-height: 1; }
+.navbar-account-dropdown {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 9px);
+  inset-inline-end: 0;
+  width: 190px;
+  padding: 6px;
+  border: 1px solid #e9dccb;
+  background: #fffdf9;
+  box-shadow: 0 12px 24px rgb(48 43 50 / 12%);
+}
+.navbar-account-dropdown a, .navbar-account-dropdown button {
+  width: 100%;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  padding: 0 11px;
+  border: 0;
+  background: transparent;
+  color: #49324f;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  text-align: start;
+  text-decoration: none;
+}
+.navbar-account-dropdown a:hover, .navbar-account-dropdown button:hover:not(:disabled) { background: #f4eef3; }
+.navbar-account-dropdown button { color: #9b4f45; }
+.navbar-account-dropdown button:disabled { opacity: .6; cursor: wait; }
 .navbar-menu-toggle { display: none; }
 
 @media (max-width: 900px) {
@@ -112,7 +162,9 @@
   .landing-navigation.is-open { display: flex; }
   .landing-navigation-links { align-items: stretch; flex-direction: column; gap: 0; }
   .landing-navigation-links a { padding: 12px 2px; border-bottom: 1px solid #eee5d9; }
-  .landing-primary-cta { width: 100%; }
+  .landing-primary-cta, .navbar-account-menu { width: 100%; }
+  .navbar-account-trigger { width: 100%; justify-content: space-between; }
+  .navbar-account-dropdown { position: static; width: 100%; margin-top: 8px; box-shadow: none; }
 }
 
 @media (max-width: 480px) {

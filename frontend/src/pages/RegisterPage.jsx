@@ -1,18 +1,17 @@
 import { useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
-import axios from 'axios'
+import axiosInstance from '../api/axiosInstance'
 import AuthLayout from '../layouts/AuthLayout'
 import FormMessage from '../components/FormMessage'
 import { getApiError, translateApiMessage } from '../components/apiMessages'
 import GoogleSignInButton from '../components/GoogleSignInButton'
 import { useAuth } from '../context/authState'
-import { API_URL } from '../context/apiConfig'
 import { rolePath } from '../components/rolePath'
 
 const initialFields = { name: '', email: '', password: '', password_confirmation: '' }
 
 export default function RegisterPage() {
-  const { completeRegistration, isAuthenticated, user, token } = useAuth()
+  const { completeRegistration, isAuthenticated, user } = useAuth()
   const navigate = useNavigate()
   const [role, setRole] = useState('member')
   const [fields, setFields] = useState(initialFields)
@@ -43,7 +42,7 @@ export default function RegisterPage() {
     }
     setLoading(true)
     try {
-      const response = await axios.post(`${API_URL}/register`, { ...fields, role })
+      const response = await axiosInstance.post('/register', { ...fields, role }, { skipAuth: true })
       completeRegistration(response.data.user, response.data.token)
       if (role === 'member') {
         navigate(rolePath(response.data.user.role), { replace: true })
@@ -64,9 +63,7 @@ export default function RegisterPage() {
     setMessage('')
     setLoading(true)
     try {
-      await axios.put(`${API_URL}/specialist/profile`, { ...profile, price: Number(profile.price) }, {
-        headers: { Authorization: `Bearer ${token}` },
-      })
+      await axiosInstance.put('/specialist/profile', { ...profile, price: Number(profile.price) })
       setStep('documents')
       setMessage('تم حفظ الملف المهني. ارفع وثيقتي التحقق للمتابعة.')
     } catch (requestError) {
@@ -97,9 +94,7 @@ export default function RegisterPage() {
     formData.append('license', license)
     setLoading(true)
     try {
-      const response = await axios.post(`${API_URL}/specialist/documents`, formData, {
-        headers: { Authorization: `Bearer ${token}` },
-      })
+      const response = await axiosInstance.post('/specialist/documents', formData)
       setStep('complete')
       setMessage(translateApiMessage(response.data.message))
     } catch (requestError) {

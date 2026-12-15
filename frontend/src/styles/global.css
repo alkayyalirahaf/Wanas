@@ -1,5 +1,9 @@
 @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;600;700;800&display=swap');
 
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
 :root {
   font-family: 'Tajawal', 'Noto Sans Arabic', Tahoma, Arial, sans-serif;
   color: #302B32;
@@ -102,8 +106,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .form-message.info { border-color: #D8CCDC; background: #F3EDEF; color: #49324F; }
 .form-message { text-align: start; }
 .account-details strong { text-align: start; }
-.site-footer { display: flex; justify-content: space-between; padding: 17px 0 20px; border-top: 1px solid #E9DCCB; color: #C9BDCB; font-size: 10px; }
-.site-footer span:first-child { color: #E9DCCB; font-weight: 700; letter-spacing: .2px; }
 
 @media (max-width: 800px) {
   .auth-shell { padding: 0 5%; }
@@ -121,7 +123,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .welcome-panel { display: none; }
   .form-panel { max-width: none; padding: 18px 0; }
   .form-heading h2 { font-size: 25px; }
-  .site-footer { padding-bottom: 15px; }
 }
 @media (max-width: 380px) {
   .auth-shell { padding: 0 15px; }

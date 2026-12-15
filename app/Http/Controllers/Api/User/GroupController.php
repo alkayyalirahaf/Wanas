@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Group;
 use App\Models\Membership;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Validator;
 
 class GroupController extends Controller
@@ -13,7 +14,6 @@ class GroupController extends Controller
     public function index(Request $request)
     {
         $query = Group::where('status', 'Active')
-            ->where('isPrivate', false)
             ->withCount([
                 'memberships' => function ($query) {
                     $query->where('status', 'Active');
@@ -38,6 +38,52 @@ class GroupController extends Controller
         $groups = $query->latest()->paginate(10);
 
         return response()->json($groups);
+    }
+
+    public function show(Request $request, $id): JsonResponse
+    {
+        $group = Group::query()
+            ->where('status', 'Active')
+            ->with(['owner:id,name,role,profileImageUrl'])
+            ->withCount([
+                'memberships as active_members_count' => function ($query) {
+                    $query->where('status', 'Active');
+                },
+            ])
+            ->find($id);
+
+        if (!$group) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Group not found.',
+            ], 404);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'data' => $group,
+        ]);
+    }
+
+    public function membership(Request $request, $id): JsonResponse
+    {
+        $membership = Membership::query()
+            ->where('groupId', $id)
+            ->where('userId', $request->user()->id)
+            ->first();
+
+        if (!$membership) {
+            return response()->json([
+                'status' => 'success',
+                'message' => 'No previous membership found.',
+                'data' => null,
+            ]);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'data' => $membership->only(['id', 'status', 'joinedAt', 'created_at']),
+        ]);
     }
 
 

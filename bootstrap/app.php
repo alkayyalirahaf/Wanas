@@ -17,6 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'admin' => \App\Http\Middleware\EnsureAdmin::class,
             'specialist' => \App\Http\Middleware\EnsureSpecialist::class,
             'facilitator' => \App\Http\Middleware\EnsureFacilitator::class,
+            'member' => \App\Http\Middleware\EnsureMember::class,
 
         ]);
 
