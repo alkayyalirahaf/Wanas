@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Group;
 use App\Models\Membership;
+use App\Models\Event;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Validator;
 
@@ -13,12 +14,26 @@ class GroupController extends Controller
 {
     public function index(Request $request)
     {
+        $userId = $request->user('sanctum')?->id;
+
         $query = Group::where('status', 'Active')
             ->withCount([
                 'memberships' => function ($query) {
                     $query->where('status', 'Active');
                 }
             ]);
+
+        if ($userId !== null) {
+            $query->addSelect([
+                'current_user_membership_status' => Membership::query()
+                    ->select('status')
+                    ->whereColumn('memberships.groupId', 'groups.id')
+                    ->where('userId', $userId)
+                    ->limit(1),
+            ]);
+        } else {
+            $query->selectRaw('NULL as current_user_membership_status');
+        }
 
         // Search by group title or description.
         if ($request->filled('search')) {
@@ -63,6 +78,40 @@ class GroupController extends Controller
             'status' => 'success',
             'data' => $group,
         ]);
+    }
+
+    public function events(Request $request, $id): JsonResponse
+    {
+        $group = Group::query()
+            ->where('status', 'Active')
+            ->find($id);
+
+        if (!$group) {
+            return response()->json(['status' => 'error', 'message' => 'Group not found.'], 404);
+        }
+
+        $userId = $request->user()?->id;
+        if ($group->isPrivate && ($userId === null || (int) $group->ownerId !== (int) $userId)) {
+            $isActiveMember = $userId !== null && Membership::query()
+                ->where('groupId', $group->id)
+                ->where('userId', $userId)
+                ->where('status', 'Active')
+                ->exists();
+
+            if (!$isActiveMember) {
+                return response()->json(['status' => 'error', 'message' => 'Group not found.'], 404);
+            }
+        }
+
+        $events = Event::query()
+            ->where('groupId', $group->id)
+            ->where('status', 'Published')
+            ->where('startsAt', '>', now())
+            ->with('host:id,name')
+            ->orderBy('startsAt')
+            ->get();
+
+        return response()->json(['status' => 'success', 'data' => $events]);
     }
 
     public function membership(Request $request, $id): JsonResponse
@@ -145,7 +194,7 @@ class GroupController extends Controller
     public function myGroups()
     {
         $memberships = Membership::where('userId', auth()->id())
-            ->where('status', 'Active')
+            ->whereIn('status', ['Active', 'Pending'])
             ->whereHas('group', function ($query) {
                 $query->where('status', 'Active');
             })

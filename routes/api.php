@@ -108,6 +108,7 @@ Route::get('/events', [EventController::class, 'index']);
 Route::get('/events/{id}', [EventController::class, 'show']);
 Route::get('/groups', [GroupController::class, 'index']);
 Route::get('/groups/{id}', [GroupController::class, 'show']);
+Route::get('/groups/{id}/events', [GroupController::class, 'events']);
 
 
 // Specialist
@@ -159,6 +160,8 @@ Route::middleware('auth:sanctum')->group(function () {
 
     //bookingcontroller
 
+    Route::get('/my-bookings', [UserBookingController::class, 'index'])
+        ->middleware('member');
     Route::post('/bookings', [UserBookingController::class, 'store']);
     Route::post('/bookings/{booking}/cancel', [UserBookingController::class, 'cancel']);
 

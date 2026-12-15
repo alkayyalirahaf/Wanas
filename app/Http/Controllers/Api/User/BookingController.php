@@ -13,6 +13,29 @@ use Illuminate\Support\Facades\Log;
 class BookingController extends Controller
 {
 
+    public function index(Request $request)
+    {
+        $validated = $request->validate([
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:50'],
+        ]);
+
+        $bookings = $request->user()->bookings()
+            ->with([
+                'specialist:id,userId,specialty,bio,price,city,address',
+                'specialist.user:id,name,profileImageUrl',
+                'slot:id,startTime,endTime',
+                'payments:id,bookingId,amount,status',
+            ])
+            ->latest()
+            ->paginate($validated['per_page'] ?? 10)
+            ->appends($request->query());
+
+        return response()->json([
+            'status' => 'success',
+            'data' => $bookings,
+        ], 200);
+    }
+
 
     public function store(Request $request)
     {
