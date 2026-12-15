@@ -4,114 +4,133 @@ namespace Database\Seeders;
 
 use App\Models\Event;
 use App\Models\Group;
-use App\Models\Specialist;
 use App\Models\User;
 use Illuminate\Database\Seeder;
+use LogicException;
 
 class EventSeeder extends Seeder
 {
-    public const TITLES = [
-        'survivors' => 'لقاء تبادل الخبرات بعد علاج السرطان',
-        'caregivers' => 'جلسة دعم لأهالي مرضى السرطان',
-        'fertility' => 'لقاء رفقاء رحلة أطفال الأنابيب',
-        'canceled' => 'جلسة مجتمع التعافي: لقاء مؤجل',
-        'standalone' => 'ندوة الأخصائي حول الاستعداد للدعم المهني',
+    private const EVENTS = [
+        [
+            'key' => 'survivors-sharing',
+            'group' => 'survivors',
+            'title' => 'لقاء دعم ومشاركة التجارب بعد العلاج',
+            'description' => 'مساحة آمنة يتبادل فيها الناجون من السرطان تجاربهم وما ساعدهم خلال التعافي والمتابعة، مع احترام خصوصية كل شخص. اللقاء دعم بين الأقران ولا يحل محل الرعاية الطبية.',
+            'days' => 4,
+            'locationType' => 'online',
+            'locationDetails' => 'عبر منصة ونس',
+            'coverImageUrl' => '/images/group-community.jpg',
+        ],
+        [
+            'key' => 'survivors-stress',
+            'group' => 'survivors',
+            'title' => 'ورشة للتعامل مع القلق والضغط النفسي',
+            'description' => 'ورشة تفاعلية لتبادل أساليب يومية بسيطة للتعامل مع القلق والضغط في رحلة التعافي، بإرشاد ميسّر المجموعة ومن دون تقديم تشخيص أو علاج.',
+            'days' => 8,
+            'locationType' => 'indoor',
+            'locationDetails' => 'قاعة المركز المجتمعي في عمّان',
+            'coverImageUrl' => '/images/event-workshop.jpg',
+        ],
+        [
+            'key' => 'caregiver-support',
+            'group' => 'caregivers',
+            'title' => 'جلسة توعية ودعم لمقدمي الرعاية',
+            'description' => 'لقاء لمقدمي الرعاية وأفراد العائلة لمشاركة احتياجاتهم وتجاربهم، والتحدث عن أهمية العناية بالنفس أثناء مساندة شخص عزيز.',
+            'days' => 11,
+            'locationType' => 'outdoor',
+            'locationDetails' => 'حديقة الحسين، عمّان',
+            'coverImageUrl' => '/images/about-community.jpg',
+        ],
+        [
+            'key' => 'recovery-sharing',
+            'group' => 'recovery',
+            'title' => 'لقاء لمشاركة تجارب التعافي',
+            'description' => 'جلسة دعم بين الأقران للحديث عن خطوات التعافي والتحديات اليومية، في مساحة تحترم الخصوصية وتشجع طلب المساندة المتخصصة عند الحاجة.',
+            'days' => 14,
+            'locationType' => 'indoor',
+            'locationDetails' => 'مركز مجتمعي في عمّان',
+            'coverImageUrl' => '/images/hero-support.jpg',
+        ],
+        [
+            'key' => 'recovery-activity',
+            'group' => 'recovery',
+            'title' => 'نشاط جماعي للتواصل وتبادل الخبرات',
+            'description' => 'نشاط جماعي خفيف يساعد أعضاء المجموعة على التعارف وبناء روابط داعمة، مع إتاحة مساحة اختيارية لمشاركة الخبرات.',
+            'days' => 18,
+            'locationType' => 'online',
+            'locationDetails' => 'عبر منصة ونس',
+            'coverImageUrl' => '/images/group-community.jpg',
+        ],
+        [
+            'key' => 'fertility-support',
+            'group' => 'fertility',
+            'title' => 'جلسة دعم لرحلة تأخر الإنجاب وأطفال الأنابيب',
+            'description' => 'لقاء داعم للأشخاص الذين يمرون بتجربة تأخر الإنجاب أو علاج أطفال الأنابيب، لتبادل المشاعر والخبرات دون أحكام أو وعود بنتائج علاجية.',
+            'days' => 21,
+            'locationType' => 'outdoor',
+            'locationDetails' => 'حديقة عامة في عمّان',
+            'coverImageUrl' => '/images/event-workshop.jpg',
+        ],
     ];
 
     public function run(): void
     {
-        $definitions = [
-            ['key' => 'survivors', 'group' => 'survivors', 'host' => UserSeeder::FACILITATORS[0], 'status' => 'Published', 'days' => 5, 'locationType' => 'online'],
-            ['key' => 'caregivers', 'group' => 'caregivers', 'host' => UserSeeder::FACILITATORS[1], 'status' => 'Draft', 'days' => 9, 'locationType' => 'indoor'],
-            ['key' => 'fertility', 'group' => 'fertility', 'host' => UserSeeder::FACILITATORS[2], 'status' => 'Published', 'days' => 12, 'locationType' => 'online'],
-            ['key' => 'canceled', 'group' => 'recovery', 'host' => UserSeeder::FACILITATORS[0], 'status' => 'Canceled', 'days' => -3, 'locationType' => 'indoor'],
-        ];
+        foreach (self::EVENTS as $definition) {
+            $groupTitle = GroupSeeder::GROUPS[$definition['group']];
+            $group = Group::query()->where('title', $groupTitle)->where('status', 'Active')->first();
 
-        foreach ($definitions as $definition) {
-            $host = User::query()
-                ->where('email', $definition['host'])
-                ->where('role', 'facilitator')
-                ->where('status', 'Active')
-                ->firstOrFail();
-
-            $group = Group::query()
-                ->where('title', GroupSeeder::GROUPS[$definition['group']])
-                ->firstOrFail();
-
-            if ($group->ownerId !== $host->id) {
-                throw new \LogicException('The event host must own the group.');
+            if (!$group) {
+                throw new LogicException("Active demo group [{$groupTitle}] is required before seeding events.");
             }
 
-            if ($group->status === 'Archived' && $definition['status'] === 'Published') {
-                throw new \LogicException('Archived groups cannot have publicly available demo events.');
+            $host = User::query()->whereKey($group->ownerId)
+                ->where('role', 'facilitator')
+                ->where('status', 'Active')
+                ->first();
+
+            if (!$host) {
+                throw new LogicException("The owner of demo group [{$groupTitle}] must be an active facilitator.");
             }
 
             $start = now()->addDays($definition['days'])->setTime(17, 0);
             $this->saveFixture([
-                'hostId' => $host->id,
-                'title' => self::TITLES[$definition['key']],
                 'groupId' => $group->id,
-                'description' => $this->description($definition['key']),
+                'hostId' => $host->id,
+                'title' => $definition['title'],
+                'description' => $definition['description'],
                 'locationType' => $definition['locationType'],
-                'locationDetails' => $definition['locationType'] === 'online' ? 'عبر منصة Wanas' : 'مركز مجتمعي في عمّان',
+                'locationDetails' => $definition['locationDetails'],
                 'capacity' => 20,
                 'startsAt' => $start,
                 'endsAt' => $start->copy()->addHours(2),
-                'coverImageUrl' => null,
-                'status' => $definition['status'],
+                'coverImageUrl' => $definition['coverImageUrl'],
+                'status' => 'Published',
             ]);
         }
-
-        $specialistEmail = UserSeeder::SPECIALISTS[1];
-        $specialistUser = User::query()->where('email', $specialistEmail)->where('role', 'specialist')->where('status', 'Active')->firstOrFail();
-        Specialist::query()->where('userId', $specialistUser->id)->where('status', 'active')->firstOrFail();
-        $start = now()->addDays(15)->setTime(16, 0);
-        $this->saveFixture([
-            'hostId' => $specialistUser->id,
-            'title' => self::TITLES['standalone'],
-            'groupId' => null,
-            'description' => 'لقاء تعريفي بموارد الدعم المهني وكيفية الوصول إلى المختص المناسب.',
-            'locationType' => 'online',
-            'locationDetails' => 'عبر منصة Wanas',
-            'capacity' => 15,
-            'startsAt' => $start,
-            'endsAt' => $start->copy()->addHours(2),
-            'coverImageUrl' => null,
-            'status' => 'Published',
-        ]);
     }
 
     private function saveFixture(array $attributes): Event
     {
-        $event = Event::withTrashed()->where('hostId', $attributes['hostId'])->where('title', $attributes['title'])->first();
+        $event = Event::withTrashed()
+            ->where('groupId', $attributes['groupId'])
+            ->where('title', $attributes['title'])
+            ->first();
+
         if (!$event) {
             return Event::create($attributes);
         }
 
-        // Keep future event dates stable; refresh dates for elapsed non-canceled events.
         if ($event->startsAt && $event->startsAt->isFuture()) {
-            $attributes['startsAt'] = $event->startsAt;
-            $attributes['endsAt'] = $event->endsAt;
-        } elseif ($attributes['status'] === 'Canceled') {
             $attributes['startsAt'] = $event->startsAt;
             $attributes['endsAt'] = $event->endsAt;
         }
 
         $event->update($attributes);
+
         if ($event->trashed()) {
             $event->restore();
         }
 
         return $event;
-    }
-
-    private function description(string $key): string
-    {
-        return match ($key) {
-            'survivors' => 'لقاء بين الأقران لتبادل الخبرات بعد العلاج، ولا يُعد بديلاً عن المتابعة الطبية.',
-            'caregivers' => 'مساحة مشاركة لأفراد العائلة ومقدمي الرعاية حول تجاربهم واحتياجاتهم.',
-            'fertility' => 'لقاء داعم للأشخاص الذين يمرون بتحديات الخصوبة أو علاج أطفال الأنابيب.',
-            default => 'لقاء مجتمعي مؤجل لمجموعة التعافي؛ لا يستقبل تسجيلات جديدة.',
-        };
     }
 }
