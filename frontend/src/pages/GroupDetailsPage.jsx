@@ -40,7 +40,7 @@ function getJoinValidationErrors(errors = {}) {
 
 export default function GroupDetailsPage() {
   const { id } = useParams()
-  const { isAuthenticated, token } = useAuth()
+  const { isAuthenticated, token, user } = useAuth()
   const [group, setGroup] = useState(null)
   const [groupLoading, setGroupLoading] = useState(true)
   const [groupError, setGroupError] = useState('')
@@ -56,6 +56,30 @@ export default function GroupDetailsPage() {
   const [joinError, setJoinError] = useState('')
   const [joinSuccess, setJoinSuccess] = useState('')
   const [joinLoading, setJoinLoading] = useState(false)
+  const [events, setEvents] = useState({ items: [], loading: true, error: '' })
+  const [leaveDialogOpen, setLeaveDialogOpen] = useState(false)
+  const [leaveLoading, setLeaveLoading] = useState(false)
+  const [leaveMessage, setLeaveMessage] = useState('')
+  const [leaveError, setLeaveError] = useState('')
+
+  useEffect(() => {
+    let isCurrent = true
+
+    axiosInstance.get(`/groups/${id}/events`)
+      .then((response) => {
+        if (isCurrent) setEvents({ items: Array.isArray(response.data?.data) ? response.data.data : [], loading: false, error: '' })
+      })
+      .catch((error) => {
+        if (!isCurrent) return
+        if (error.response?.status === 404) {
+          setEvents({ items: [], loading: false, error: '' })
+        } else {
+          setEvents({ items: [], loading: false, error: getApiError(error) })
+        }
+      })
+
+    return () => { isCurrent = false }
+  }, [id, token])
 
   useEffect(() => {
     let isCurrent = true
@@ -158,7 +182,34 @@ export default function GroupDetailsPage() {
     }
   }
 
+  async function confirmLeaveGroup() {
+    if (leaveLoading) return
+    setLeaveLoading(true)
+    setLeaveError('')
+    setLeaveMessage('')
+    try {
+      const response = await axiosInstance.patch(`/groups/${id}/leave`)
+      setMembership((current) => current ? { ...current, status: 'Left' } : current)
+      setGroup((current) => current && current.active_members_count !== undefined
+        ? { ...current, active_members_count: Math.max(0, current.active_members_count - 1) }
+        : current)
+      setLeaveMessage(response.data?.message === 'You have left the group successfully.'
+        ? 'غادرت المجموعة بنجاح. يمكنك طلب الانضمام مجدداً.'
+        : 'تم تحديث عضويتك. يمكنك طلب الانضمام مجدداً.')
+      setLeaveDialogOpen(false)
+    } catch (error) {
+      setLeaveError(error.response?.status === 404
+        ? 'لم نعثر على عضوية نشطة لهذه المجموعة.'
+        : getApiError(error))
+    } finally {
+      setLeaveLoading(false)
+    }
+  }
+
   const membershipStatus = membership?.status
+  const canViewGroupEvents = group && (!group.isPrivate || (isAuthenticated && (
+    membershipStatus === 'Active' || Number(group.owner?.id) === Number(user?.id)
+  )))
   const canShowJoinForm = isAuthenticated && !membershipError && !membershipLoading
     && (!membershipStatus || membershipStatus === 'Rejected' || membershipStatus === 'Left')
   const privateAccessStatus = groupNotFound && membership && ['Pending', 'Rejected', 'Left'].includes(membershipStatus)
@@ -230,6 +281,14 @@ export default function GroupDetailsPage() {
                   {statusMessage(membershipStatus)}
                 </div>
               )}
+              {leaveMessage && <p className="mt-4 rounded-xl border border-[#BDD0BC] bg-[#F0F6EF] p-4 leading-7 text-[#36583D]" role="status">{leaveMessage}</p>}
+              {leaveError && <p className="mt-4 rounded-xl border border-[#E6B9B2] bg-[#FFF4F1] p-4 leading-7 text-[#8F433C]" role="alert">{leaveError}</p>}
+
+              {membershipStatus === 'Active' && (
+                <button className="mt-5 rounded-xl border border-[#B86D62] px-5 py-3 font-bold text-[#8F433C] hover:bg-[#FFF4F1]" type="button" onClick={() => { setLeaveError(''); setLeaveDialogOpen(true) }}>
+                  مغادرة المجموعة
+                </button>
+              )}
               {joinSuccess && <p className="mt-4 rounded-xl border border-[#BDD0BC] bg-[#F0F6EF] p-4 leading-7 text-[#36583D]" role="status">{joinSuccess}</p>}
               {joinError && <p className="mt-4 rounded-xl border border-[#E6B9B2] bg-[#FFF4F1] p-4 leading-7 text-[#8F433C]" role="alert">{joinError}</p>}
 
@@ -251,6 +310,28 @@ export default function GroupDetailsPage() {
                   onPrivacyChange={(value) => { setPrivacyAgreement(value); setFieldErrors((current) => ({ ...current, privacyAgreement: '' })) }}
                   onSubmit={submitJoinRequest}
                 />
+              )}
+            </section>
+
+            <section className="mt-6 rounded-3xl border border-[#E9DCCB] bg-white p-5 sm:p-8" aria-labelledby="group-events-heading">
+              <div className="flex flex-wrap items-end justify-between gap-2">
+                <div>
+                  <p className="font-semibold text-[#A35F56]">لقاءات ومساحات مشتركة</p>
+                  <h2 id="group-events-heading" className="mt-1 text-2xl font-bold">فعاليات المجموعة</h2>
+                </div>
+              </div>
+              {!canViewGroupEvents ? (
+                <p className="mt-5 rounded-xl bg-[#F8F5F1] p-4 leading-7 text-[#645D65]">فعاليات هذه المجموعة الخاصة متاحة للأعضاء النشطين وميسّر المجموعة.</p>
+              ) : events.loading ? (
+                <p className="mt-5 rounded-xl bg-[#F8F5F1] p-5 text-center text-[#645D65]" role="status">جارٍ تحميل الفعاليات…</p>
+              ) : events.error ? (
+                <p className="mt-5 rounded-xl bg-[#FFF4F1] p-4 text-[#8F433C]" role="alert">{events.error}</p>
+              ) : events.items.length === 0 ? (
+                <p className="mt-5 rounded-xl bg-[#F8F5F1] p-4 leading-7 text-[#645D65]">لا توجد فعاليات منشورة متاحة لهذه المجموعة حالياً.</p>
+              ) : (
+                <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                  {events.items.map((event) => <GroupEventCard key={event.id} event={event} />)}
+                </div>
               )}
             </section>
           </>
@@ -285,7 +366,45 @@ export default function GroupDetailsPage() {
         )}
       </main>
       <Footer />
+
+      {leaveDialogOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#241A28]/55 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !leaveLoading) setLeaveDialogOpen(false) }}>
+          <section className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl" role="alertdialog" aria-modal="true" aria-labelledby="leave-group-title" aria-describedby="leave-group-description">
+            <h2 id="leave-group-title" className="text-xl font-bold">مغادرة المجموعة</h2>
+            <p id="leave-group-description" className="mt-3 leading-7 text-[#645D65]">هل أنت متأكد من رغبتك في مغادرة «{group?.title}»؟ يمكنك طلب الانضمام مجدداً لاحقاً.</p>
+            {leaveError && <p className="mt-4 rounded-xl bg-[#FFF4F1] p-3 leading-6 text-[#8F433C]" role="alert">{leaveError}</p>}
+            <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row">
+              <button className="flex-1 rounded-xl border border-[#D8C9B8] px-4 py-3 font-bold disabled:opacity-60" type="button" disabled={leaveLoading} onClick={() => setLeaveDialogOpen(false)}>إبقاء العضوية</button>
+              <button className="flex-1 rounded-xl bg-[#8F433C] px-4 py-3 font-bold text-white disabled:opacity-60" type="button" disabled={leaveLoading} onClick={confirmLeaveGroup}>{leaveLoading ? 'جارٍ تحديث العضوية…' : 'نعم، غادر المجموعة'}</button>
+            </div>
+          </section>
+        </div>
+      )}
     </div>
+  )
+}
+
+function GroupEventCard({ event }) {
+  const locationLabels = { online: 'عبر الإنترنت', indoor: 'مكان داخلي', outdoor: 'مكان خارجي' }
+  const startsAt = event.startsAt ? new Date(event.startsAt) : null
+  const formattedDate = startsAt && !Number.isNaN(startsAt.getTime())
+    ? new Intl.DateTimeFormat('ar-JO', { dateStyle: 'long', timeStyle: 'short' }).format(startsAt)
+    : 'سيُعلن عن الموعد'
+
+  return (
+    <article className="overflow-hidden rounded-2xl border border-[#E9DCCB] bg-[#FFFEFC]">
+      {event.coverImageUrl && <img className="h-44 w-full object-cover" src={event.coverImageUrl} alt="" loading="lazy" />}
+      <div className="p-5">
+        <h3 className="text-lg font-bold">{event.title}</h3>
+        {event.description && <p className="mt-2 whitespace-pre-line leading-7 text-[#645D65]">{event.description}</p>}
+        <dl className="mt-4 space-y-2 text-sm text-[#645D65]">
+          <div><dt className="inline font-semibold text-[#49324F]">التاريخ والوقت: </dt><dd className="inline">{formattedDate}</dd></div>
+          {event.locationType && <div><dt className="inline font-semibold text-[#49324F]">نوع المكان: </dt><dd className="inline">{locationLabels[event.locationType] || event.locationType}</dd></div>}
+          {event.locationDetails && <div><dt className="inline font-semibold text-[#49324F]">الموقع: </dt><dd className="inline">{event.locationDetails}</dd></div>}
+          {event.host?.name && <div><dt className="inline font-semibold text-[#49324F]">المضيف: </dt><dd className="inline">{event.host.name}</dd></div>}
+        </dl>
+      </div>
+    </article>
   )
 }
 

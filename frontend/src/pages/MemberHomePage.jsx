@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import axiosInstance from '../api/axiosInstance'
 import Navbar from '../components/Navbar'
@@ -11,6 +11,21 @@ const GROUP_FALLBACK = '/images/group-community.jpg'
 const EVENT_FALLBACK = '/images/event-workshop.jpg'
 const SPECIALIST_FALLBACK = '/images/hero-support.jpg'
 const locationLabels = { online: 'عبر الإنترنت', indoor: 'مكان داخلي', outdoor: 'مكان خارجي' }
+const DISCOVERY_BATCHES = { groups: 3, events: 3, specialists: 2 }
+
+function createDiscoveryState(batchSize) {
+  return {
+    items: [],
+    currentPage: 0,
+    lastPage: 1,
+    visibleCount: batchSize,
+    loaded: false,
+    loading: false,
+    loadingMore: false,
+    error: '',
+    failedPage: null,
+  }
+}
 
 function formatDate(value) {
   const date = new Date(value)
@@ -18,9 +33,9 @@ function formatDate(value) {
   return new Intl.DateTimeFormat('ar-JO', { dateStyle: 'medium', timeStyle: 'short' }).format(date)
 }
 
-function PageState({ loading, error, empty, children }) {
+function PageState({ loading, error, empty, onRetry, children }) {
   if (loading) return <div className="member-state">جارٍ التحميل…</div>
-  if (error) return <div className="member-state member-error" role="alert">{error}</div>
+  if (error) return <div className="member-state member-error" role="alert">{error}{onRetry && <button className="member-specialist-link" type="button" onClick={onRetry}>إعادة المحاولة</button>}</div>
   if (empty) return <div className="member-state">{empty}</div>
   return children
 }
@@ -29,43 +44,163 @@ export default function MemberHomePage() {
   const { user, token } = useAuth()
   const [myGroups, setMyGroups] = useState({ items: [], loading: true, error: '' })
   const [myEvents, setMyEvents] = useState({ items: [], loading: true, error: '' })
-  const [groups, setGroups] = useState({ items: [], loading: true, error: '' })
-  const [events, setEvents] = useState({ items: [], loading: true, error: '' })
-  const [specialists, setSpecialists] = useState({ items: [], loading: true, error: '' })
+  const [groups, setGroups] = useState(() => createDiscoveryState(DISCOVERY_BATCHES.groups))
+  const [events, setEvents] = useState(() => createDiscoveryState(DISCOVERY_BATCHES.events))
+  const [specialists, setSpecialists] = useState(() => createDiscoveryState(DISCOVERY_BATCHES.specialists))
   const [facilitatorApplication, setFacilitatorApplication] = useState({ item: null, loading: true, error: '' })
+  const groupsSentinelRef = useRef(null)
+  const eventsSentinelRef = useRef(null)
+  const specialistsSentinelRef = useRef(null)
+  const discoveryRequestsRef = useRef({
+    groups: { pages: new Set(), controller: null },
+    events: { pages: new Set(), controller: null },
+    specialists: { pages: new Set(), controller: null },
+  })
+  const discoveryLoadersRef = useRef({})
 
   useEffect(() => {
-    axiosInstance.get('/my-groups')
-      .then((response) => setMyGroups({ items: response.data?.data || [], loading: false, error: '' }))
-      .catch((error) => setMyGroups({ items: [], loading: false, error: getApiError(error) }))
-    axiosInstance.get('/my-events')
-      .then((response) => setMyEvents({ items: response.data?.data || [], loading: false, error: '' }))
-      .catch((error) => setMyEvents({ items: [], loading: false, error: getApiError(error) }))
-    axiosInstance.get('/groups', { skipAuth: true })
-      .then((response) => setGroups({ items: response.data?.data || [], loading: false, error: '' }))
-      .catch((error) => setGroups({ items: [], loading: false, error: getApiError(error) }))
-    axiosInstance.get('/events')
-      .then((response) => setEvents({ items: response.data?.data || [], loading: false, error: '' }))
-      .catch((error) => setEvents({ items: [], loading: false, error: getApiError(error) }))
-    axiosInstance.get('/specialists', { skipAuth: true })
-      .then((response) => setSpecialists({ items: response.data?.data || [], loading: false, error: '' }))
-      .catch((error) => setSpecialists({ items: [], loading: false, error: getApiError(error) }))
-    if (user.role === 'member') {
-      axiosInstance.get('/my-facilitator-application')
-        .then((response) => setFacilitatorApplication({ item: response.data?.data || null, loading: false, error: '' }))
-        .catch((error) => {
-          if (error.response?.status === 404) setFacilitatorApplication({ item: null, loading: false, error: '' })
-          else setFacilitatorApplication({ item: null, loading: false, error: getApiError(error) })
-        })
+    const controller = new AbortController()
+    const requestTimer = window.setTimeout(() => {
+      axiosInstance.get('/my-groups', { signal: controller.signal })
+        .then((response) => { if (!controller.signal.aborted) setMyGroups({ items: response.data?.data || [], loading: false, error: '' }) })
+        .catch((error) => { if (!controller.signal.aborted) setMyGroups({ items: [], loading: false, error: getApiError(error) }) })
+
+      axiosInstance.get('/my-events', { signal: controller.signal })
+        .then((response) => { if (!controller.signal.aborted) setMyEvents({ items: response.data?.data || [], loading: false, error: '' }) })
+        .catch((error) => { if (!controller.signal.aborted) setMyEvents({ items: [], loading: false, error: getApiError(error) }) })
+
+      if (user.role === 'member') {
+        axiosInstance.get('/my-facilitator-application', { signal: controller.signal })
+          .then((response) => { if (!controller.signal.aborted) setFacilitatorApplication({ item: response.data?.data || null, loading: false, error: '' }) })
+          .catch((error) => {
+            if (controller.signal.aborted) return
+            if (error.response?.status === 404) setFacilitatorApplication({ item: null, loading: false, error: '' })
+            else setFacilitatorApplication({ item: null, loading: false, error: getApiError(error) })
+          })
+      }
+    }, 0)
+
+    return () => {
+      window.clearTimeout(requestTimer)
+      controller.abort()
     }
   }, [token, user.role])
 
-  const activeMemberships = myGroups.items.filter((membership) => membership.status === 'Active' && membership.group)
+  function requestDiscoveryPage(section, page) {
+    const requestState = discoveryRequestsRef.current[section]
+    if (requestState.pages.has(page)) return
+
+    requestState.pages.add(page)
+    const controller = new AbortController()
+    requestState.controller = controller
+    const setters = { groups: setGroups, events: setEvents, specialists: setSpecialists }
+    const endpoints = { groups: '/groups', events: '/events', specialists: '/specialists' }
+    const options = { params: { page }, signal: controller.signal }
+    if (section === 'groups' || section === 'specialists') options.skipAuth = true
+
+    setters[section]((current) => ({
+      ...current,
+      loading: page === 1,
+      loadingMore: page > 1,
+      error: '',
+      failedPage: null,
+    }))
+
+    axiosInstance.get(endpoints[section], options)
+      .then((response) => {
+        if (controller.signal.aborted) return
+        const result = response.data || {}
+        const nextItems = Array.isArray(result.data) ? result.data : []
+        setters[section]((current) => {
+          const existingIds = new Set(current.items.map((item) => item.id))
+          const newItems = page === 1
+            ? nextItems
+            : [...current.items, ...nextItems.filter((item) => !existingIds.has(item.id))]
+
+          return {
+            ...current,
+            items: newItems,
+            currentPage: result.current_page || page,
+            lastPage: result.last_page || 1,
+            visibleCount: page === 1
+              ? DISCOVERY_BATCHES[section]
+              : current.visibleCount + DISCOVERY_BATCHES[section],
+            loaded: true,
+            loading: false,
+            loadingMore: false,
+            error: '',
+            failedPage: null,
+          }
+        })
+      })
+      .catch((error) => {
+        if (controller.signal.aborted) return
+        requestState.pages.delete(page)
+        setters[section]((current) => ({
+          ...current,
+          loading: false,
+          loadingMore: false,
+          error: getApiError(error),
+          failedPage: page,
+        }))
+      })
+  }
+
+  function loadMoreDiscovery(section, availableItems, state) {
+    if (state.error || state.loading || state.loadingMore) return
+    if (!state.loaded) {
+      requestDiscoveryPage(section, 1)
+      return
+    }
+    if (state.visibleCount < availableItems.length) {
+      const setters = { groups: setGroups, events: setEvents, specialists: setSpecialists }
+      setters[section]((current) => ({
+        ...current,
+        visibleCount: Math.min(current.visibleCount + DISCOVERY_BATCHES[section], availableItems.length),
+      }))
+      return
+    }
+    if (state.currentPage < state.lastPage) requestDiscoveryPage(section, state.currentPage + 1)
+  }
+
+  const myGroupMemberships = myGroups.items.filter((membership) => ['Active', 'Pending'].includes(membership.status) && membership.group)
   const registeredEvents = myEvents.items.map((item) => item.event).filter(Boolean)
-  const joinedGroupIds = new Set(activeMemberships.map((membership) => membership.group.id))
+  const associatedGroupIds = new Set(myGroupMemberships.map((membership) => membership.group.id))
   const registeredEventIds = new Set(registeredEvents.map((event) => event.id))
-  const suggestedGroups = groups.items.filter((group) => !joinedGroupIds.has(group.id))
+  const suggestedGroups = groups.items.filter((group) => !associatedGroupIds.has(group.id))
   const suggestedEvents = events.items.filter((event) => !registeredEventIds.has(event.id))
+
+  useEffect(() => {
+    discoveryLoadersRef.current = {
+      groups: () => loadMoreDiscovery('groups', suggestedGroups, groups),
+      events: () => loadMoreDiscovery('events', suggestedEvents, events),
+      specialists: () => loadMoreDiscovery('specialists', specialists.items, specialists),
+    }
+  })
+
+  useEffect(() => {
+    const discoveryRequests = discoveryRequestsRef.current
+    const sentinels = [
+      [groupsSentinelRef.current, 'groups'],
+      [eventsSentinelRef.current, 'events'],
+      [specialistsSentinelRef.current, 'specialists'],
+    ]
+    let active = true
+    const observer = new IntersectionObserver((entries) => {
+      if (!active) return
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) discoveryLoadersRef.current[entry.target.dataset.discoverySection]?.()
+      })
+    }, { rootMargin: '300px 0px' })
+
+    sentinels.forEach(([element]) => { if (element) observer.observe(element) })
+
+    return () => {
+      active = false
+      observer.disconnect()
+      Object.values(discoveryRequests).forEach(({ controller }) => controller?.abort())
+    }
+  }, [])
 
   return (
     <div className="member-home" dir="rtl" lang="ar">
@@ -121,9 +256,9 @@ export default function MemberHomePage() {
 
           <section className="member-personal-grid" aria-label="مساحتي">
             <article className="member-panel my-groups-panel" id="my-groups">
-              <div className="member-section-heading"><div><span className="member-kicker">مساحاتك</span><h2>مجموعاتي</h2></div><Link to="/groups">عرض الكل <span aria-hidden="true">←</span></Link></div>
-              <PageState loading={myGroups.loading} error={myGroups.error} empty={!myGroups.loading && !myGroups.error && activeMemberships.length === 0 ? 'لم تنضم إلى مجموعة بعد. يمكنك استكشاف المساحات العامة واختيار ما يناسبك.' : ''}>
-                <div className="my-group-list">{activeMemberships.slice(0, 3).map((membership) => <div className="my-group-row" key={membership.id}><img src={membership.group.coverImageUrl || GROUP_FALLBACK} alt="" onError={(event) => { event.currentTarget.src = GROUP_FALLBACK }} /><div><h3>{membership.group.title}</h3><p>{membership.group.description || 'مساحة للتواصل وتبادل الدعم.'}</p></div><span aria-hidden="true">↗</span></div>)}</div>
+              <div className="member-section-heading"><div><span className="member-kicker">مساحاتك</span><h2>مجموعاتي</h2></div><Link to="/account/member/groups">عرض الكل <span aria-hidden="true">←</span></Link></div>
+              <PageState loading={myGroups.loading} error={myGroups.error} empty={!myGroups.loading && !myGroups.error && myGroupMemberships.length === 0 ? 'لم تنضم إلى مجموعة بعد. يمكنك استكشاف المساحات العامة واختيار ما يناسبك.' : ''}>
+                <div className="my-group-list">{myGroupMemberships.slice(0, 3).map((membership) => <div className="my-group-row" key={membership.id}><img src={membership.group.coverImageUrl || GROUP_FALLBACK} alt="" onError={(event) => { event.currentTarget.src = GROUP_FALLBACK }} /><div><h3>{membership.group.title}</h3><p>{membership.group.description || 'مساحة للتواصل وتبادل الدعم.'}</p><small className={membership.status === 'Pending' ? 'text-[#9A6534]' : 'text-[#49654F]'}>{membership.status === 'Pending' ? 'طلبك قيد المراجعة' : 'أنت عضو في هذه المجموعة'}</small></div><Link to={`/groups/${membership.group.id}`} aria-label={`عرض مجموعة ${membership.group.title}`}>↗</Link></div>)}</div>
               </PageState>
             </article>
 
@@ -137,23 +272,52 @@ export default function MemberHomePage() {
 
           <section className="member-discovery-section" id="groups">
             <div className="member-section-heading discovery-heading"><div><span className="member-kicker">مساحة جديدة تنتظرك</span><h2>اكتشف مجموعات <em>قد تشبهك</em></h2><p>مجتمعات عامة للتواصل ومشاركة الخبرات في أجواء تحترم الجميع.</p></div><Link className="member-outline-link" to="/groups">استكشف المجموعات <span aria-hidden="true">←</span></Link></div>
-            <PageState loading={groups.loading} error={groups.error} empty={!groups.loading && !groups.error && suggestedGroups.length === 0 ? 'لا توجد مجموعات عامة جديدة للعرض حالياً.' : ''}>
-              <div className="member-group-grid">{suggestedGroups.slice(0, 3).map((group) => <article className="member-discovery-group" key={group.id}><div className="member-group-image"><img src={group.coverImageUrl || GROUP_FALLBACK} alt="" loading="lazy" onError={(event) => { event.currentTarget.src = GROUP_FALLBACK }} /><span>{group.topic || 'مجتمع دعم'}</span></div><div className="member-discovery-body"><h3>{group.title}</h3><p>{group.description || 'مساحة للتواصل وتبادل الدعم.'}</p><div className="member-card-foot"><small>{group.memberships_count ?? 0} عضواً</small><Link to="/groups" aria-label={`اكتشف مجموعة ${group.title}`}>اكتشف <span aria-hidden="true">←</span></Link></div></div></article>)}</div>
+            <PageState
+              loading={groups.loading}
+              error={!groups.loaded ? groups.error : ''}
+              onRetry={() => requestDiscoveryPage('groups', 1)}
+              empty={groups.loaded && !groups.error && suggestedGroups.length === 0 && groups.visibleCount >= suggestedGroups.length && groups.currentPage >= groups.lastPage ? 'لا توجد مجموعات عامة جديدة للعرض حالياً.' : ''}
+            >
+              <div className="member-group-grid">{suggestedGroups.slice(0, groups.visibleCount).map((group) => <article className="member-discovery-group" key={group.id}><div className="member-group-image"><img src={group.coverImageUrl || GROUP_FALLBACK} alt="" loading="lazy" onError={(event) => { event.currentTarget.src = GROUP_FALLBACK }} /><span>{group.topic || 'مجتمع دعم'}</span></div><div className="member-discovery-body"><h3>{group.title}</h3><p>{group.description || 'مساحة للتواصل وتبادل الدعم.'}</p><div className="member-card-foot"><small>{group.memberships_count ?? 0} عضواً</small><Link to="/groups" aria-label={`اكتشف مجموعة ${group.title}`}>اكتشف <span aria-hidden="true">←</span></Link></div></div></article>)}</div>
             </PageState>
+            {groups.loaded && suggestedGroups.length === 0 && groups.currentPage < groups.lastPage && <p className="member-state" role="status">جارٍ البحث عن مجموعات أخرى…</p>}
+            {groups.error && groups.loaded && <div className="member-state member-error" role="alert">{groups.error}<button className="member-specialist-link" type="button" onClick={() => requestDiscoveryPage('groups', groups.failedPage)}>إعادة المحاولة</button></div>}
+            {groups.loadingMore && <p className="member-state" role="status">جارٍ تحميل المزيد من المجموعات…</p>}
+            {groups.loaded && groups.currentPage >= groups.lastPage && groups.visibleCount >= suggestedGroups.length && suggestedGroups.length > 0 && <p className="member-state" role="status">وصلت إلى نهاية المجموعات.</p>}
+            <div ref={groupsSentinelRef} className="h-1" data-discovery-section="groups" aria-hidden="true"></div>
           </section>
 
           <section className="member-events-section" id="events">
-            <div className="member-section-heading discovery-heading"><div><span className="member-kicker">لقاءات قادمة</span><h2>مساحات نلتقي <em>فيها</em></h2><p>تعرّف على اللقاءات المتاحة، واختر ما يلائم وقتك واهتماماتك.</p></div><Link className="member-outline-link" to="#events">كل الفعاليات <span aria-hidden="true">←</span></Link></div>
-            <PageState loading={events.loading} error={events.error} empty={!events.loading && !events.error && suggestedEvents.length === 0 ? 'لا توجد فعاليات جديدة متاحة حالياً.' : ''}>
-              <div className="member-event-list">{suggestedEvents.slice(0, 3).map((event) => <article className="member-editorial-event" key={event.id}><img src={event.coverImageUrl || EVENT_FALLBACK} alt="" loading="lazy" onError={(imageEvent) => { imageEvent.currentTarget.src = EVENT_FALLBACK }} /><div className="member-event-copy"><span className="member-event-date">{formatDate(event.startsAt)}</span><h3>{event.title}</h3><p>{event.description || 'مساحة للقاء وتبادل الخبرات.'}</p><div className="member-event-meta"><span>{event.group?.title || event.host?.name || 'فعالية وَنَس'}</span><span>{event.locationDetails || locationLabels[event.locationType] || 'سيُعلن عن المكان'}</span></div></div></article>)}</div>
+            <div className="member-section-heading discovery-heading"><div><span className="member-kicker">لقاءات قادمة</span><h2>مساحات نلتقي <em>فيها</em></h2><p>تعرّف على اللقاءات المتاحة، واختر ما يلائم وقتك واهتماماتك.</p></div><Link className="member-outline-link" to="/events">كل الفعاليات <span aria-hidden="true">←</span></Link></div>
+            <PageState
+              loading={events.loading}
+              error={!events.loaded ? events.error : ''}
+              onRetry={() => requestDiscoveryPage('events', 1)}
+              empty={events.loaded && !events.error && suggestedEvents.length === 0 && events.visibleCount >= suggestedEvents.length && events.currentPage >= events.lastPage ? 'لا توجد فعاليات جديدة متاحة حالياً.' : ''}
+            >
+              <div className="member-event-list">{suggestedEvents.slice(0, events.visibleCount).map((event) => <article className="member-editorial-event" key={event.id}><img src={event.coverImageUrl || EVENT_FALLBACK} alt="" loading="lazy" onError={(imageEvent) => { imageEvent.currentTarget.src = EVENT_FALLBACK }} /><div className="member-event-copy"><span className="member-event-date">{formatDate(event.startsAt)}</span><h3>{event.title}</h3><p>{event.description || 'مساحة للقاء وتبادل الخبرات.'}</p><div className="member-event-meta"><span>{event.group?.title || event.host?.name || 'فعالية وَنَس'}</span><span>{event.locationDetails || locationLabels[event.locationType] || 'سيُعلن عن المكان'}</span></div></div></article>)}</div>
             </PageState>
+            {events.loaded && suggestedEvents.length === 0 && events.currentPage < events.lastPage && <p className="member-state" role="status">جارٍ البحث عن فعاليات أخرى…</p>}
+            {events.error && events.loaded && <div className="member-state member-error" role="alert">{events.error}<button className="member-specialist-link" type="button" onClick={() => requestDiscoveryPage('events', events.failedPage)}>إعادة المحاولة</button></div>}
+            {events.loadingMore && <p className="member-state" role="status">جارٍ تحميل المزيد من الفعاليات…</p>}
+            {events.loaded && events.currentPage >= events.lastPage && events.visibleCount >= suggestedEvents.length && suggestedEvents.length > 0 && <p className="member-state" role="status">وصلت إلى نهاية الفعاليات.</p>}
+            <div ref={eventsSentinelRef} className="h-1" data-discovery-section="events" aria-hidden="true"></div>
           </section>
 
           <section className="member-specialist-strip" id="specialists">
             <div><span className="member-kicker">دعم مهني موثوق</span><h2>وقد تجد ما تحتاجه في <em>حديث مع مختص.</em></h2><p>مساحة مهنية إضافية ضمن رحلتك، حين تشعر أنها مناسبة لك.</p></div>
-            <PageState loading={specialists.loading} error={specialists.error} empty={!specialists.loading && !specialists.error && specialists.items.length === 0 ? 'لا يوجد مختصون متاحون للعرض حالياً.' : ''}>
-              {specialists.items.slice(0, 2).map((specialist) => <div className="member-specialist-mini" key={specialist.id}><img src={specialist.user?.profileImageUrl || SPECIALIST_FALLBACK} alt="" loading="lazy" onError={(event) => { event.currentTarget.src = SPECIALIST_FALLBACK }} /><div><strong>{specialist.user?.name || 'مختص'}</strong><span>{specialist.specialty || 'دعم مهني'}{specialist.city ? ` · ${specialist.city}` : ''}</span></div></div>)}
+            <PageState
+              loading={specialists.loading}
+              error={!specialists.loaded ? specialists.error : ''}
+              onRetry={() => requestDiscoveryPage('specialists', 1)}
+              empty={specialists.loaded && !specialists.error && specialists.items.length === 0 ? 'لا يوجد مختصون متاحون للعرض حالياً.' : ''}
+            >
+              {specialists.items.slice(0, specialists.visibleCount).map((specialist) => <div className="member-specialist-mini" key={specialist.id}><img src={specialist.user?.profileImageUrl || SPECIALIST_FALLBACK} alt="" loading="lazy" onError={(event) => { event.currentTarget.src = SPECIALIST_FALLBACK }} /><div><strong>{specialist.user?.name || 'مختص'}</strong><span>{specialist.specialty || 'دعم مهني'}{specialist.city ? ` · ${specialist.city}` : ''}</span></div></div>)}
             </PageState>
+            {specialists.error && specialists.loaded && <div className="member-state member-error" role="alert">{specialists.error}<button className="member-specialist-link" type="button" onClick={() => requestDiscoveryPage('specialists', specialists.failedPage)}>إعادة المحاولة</button></div>}
+            {specialists.loadingMore && <p className="member-state" role="status">جارٍ تحميل المزيد من الأخصائيين…</p>}
+            {specialists.loaded && specialists.currentPage >= specialists.lastPage && specialists.visibleCount >= specialists.items.length && specialists.items.length > 0 && <p className="member-state" role="status">وصلت إلى نهاية الأخصائيين.</p>}
+            <div ref={specialistsSentinelRef} className="h-1" data-discovery-section="specialists" aria-hidden="true"></div>
             <Link className="member-specialist-link" to="#specialists">تعرّف على الأخصائيين <span aria-hidden="true">←</span></Link>
           </section>
 

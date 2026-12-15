@@ -3,6 +3,7 @@
 namespace Tests\Feature\Api\User;
 
 use App\Models\Group;
+use App\Models\Event;
 use App\Models\Membership;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -113,5 +114,122 @@ class GroupDetailsTest extends TestCase
             ->assertOk()
             ->assertJsonPath('message', 'No previous membership found.')
             ->assertJsonPath('data', null);
+    }
+
+    public function test_my_groups_returns_only_the_users_active_and_pending_memberships(): void
+    {
+        $member = User::factory()->member()->create();
+        $otherMember = User::factory()->member()->create();
+        $activeGroup = Group::factory()->create(['title' => 'My active group']);
+        $pendingGroup = Group::factory()->privateGroup()->create(['title' => 'My pending group']);
+        $rejectedGroup = Group::factory()->create(['title' => 'My rejected group']);
+        $otherGroup = Group::factory()->create(['title' => 'Other member group']);
+
+        Membership::factory()->active()->create(['userId' => $member->id, 'groupId' => $activeGroup->id]);
+        Membership::factory()->create(['userId' => $member->id, 'groupId' => $pendingGroup->id, 'status' => 'Pending']);
+        Membership::factory()->rejected()->create(['userId' => $member->id, 'groupId' => $rejectedGroup->id]);
+        Membership::factory()->active()->create(['userId' => $otherMember->id, 'groupId' => $otherGroup->id]);
+
+        $this->actingAs($member, 'sanctum')
+            ->getJson('/api/my-groups')
+            ->assertOk()
+            ->assertJsonPath('total', 2)
+            ->assertJsonFragment(['title' => 'My active group', 'status' => 'Active'])
+            ->assertJsonFragment(['title' => 'My pending group', 'status' => 'Pending'])
+            ->assertDontSee('My rejected group')
+            ->assertDontSee('Other member group');
+    }
+
+    public function test_active_member_can_leave_without_removing_other_memberships_and_can_rejoin(): void
+    {
+        $member = User::factory()->member()->create();
+        $otherMember = User::factory()->member()->create();
+        $group = Group::factory()->create(['isPrivate' => false]);
+        $membership = Membership::factory()->active()->create(['userId' => $member->id, 'groupId' => $group->id]);
+        $otherMembership = Membership::factory()->active()->create(['userId' => $otherMember->id, 'groupId' => $group->id]);
+
+        $this->actingAs($member, 'sanctum')
+            ->patchJson("/api/groups/{$group->id}/leave")
+            ->assertOk();
+
+        $this->assertDatabaseHas('memberships', ['id' => $membership->id, 'status' => 'Left']);
+        $this->assertDatabaseHas('memberships', ['id' => $otherMembership->id, 'status' => 'Active']);
+        $this->actingAs($member, 'sanctum')->getJson('/api/my-groups')->assertOk()->assertDontSee($group->title);
+
+        $this->actingAs($member, 'sanctum')
+            ->postJson("/api/groups/{$group->id}/join", [
+                'reason' => 'أرغب بالعودة إلى المجموعة.',
+                'expectations' => 'أتطلع لمشاركة التجارب باحترام.',
+                'privacyAgreement' => true,
+            ])
+            ->assertCreated()
+            ->assertJsonPath('membership.status', 'Active');
+
+        $this->assertDatabaseHas('memberships', ['id' => $membership->id, 'status' => 'Active']);
+        $this->actingAs($otherMember, 'sanctum')
+            ->patchJson("/api/groups/{$group->id}/leave")
+            ->assertOk();
+    }
+
+    public function test_user_without_active_membership_cannot_leave_a_group(): void
+    {
+        $group = Group::factory()->create();
+        $member = User::factory()->member()->create();
+
+        $this->actingAs($member, 'sanctum')
+            ->patchJson("/api/groups/{$group->id}/leave")
+            ->assertNotFound();
+    }
+
+    public function test_group_events_are_published_scoped_and_private_group_events_require_active_membership(): void
+    {
+        $group = Group::factory()->create();
+        $otherGroup = Group::factory()->create();
+        $privateGroup = Group::factory()->privateGroup()->create();
+        $published = Event::factory()->create([
+            'groupId' => $group->id,
+            'hostId' => $group->ownerId,
+            'title' => 'Published group event',
+            'status' => 'Published',
+            'startsAt' => now()->addDays(3),
+            'endsAt' => now()->addDays(3)->addHours(2),
+        ]);
+        Event::factory()->create([
+            'groupId' => $group->id,
+            'hostId' => $group->ownerId,
+            'title' => 'Draft group event',
+            'status' => 'Draft',
+            'startsAt' => now()->addDays(4),
+            'endsAt' => now()->addDays(4)->addHours(2),
+        ]);
+        Event::factory()->create([
+            'groupId' => $otherGroup->id,
+            'hostId' => $otherGroup->ownerId,
+            'title' => 'Another group event',
+            'startsAt' => now()->addDays(5),
+            'endsAt' => now()->addDays(5)->addHours(2),
+        ]);
+        Event::factory()->create([
+            'groupId' => $privateGroup->id,
+            'hostId' => $privateGroup->ownerId,
+            'title' => 'Private group event',
+            'startsAt' => now()->addDays(6),
+            'endsAt' => now()->addDays(6)->addHours(2),
+        ]);
+
+        $this->getJson("/api/groups/{$group->id}/events")
+            ->assertOk()
+            ->assertJsonFragment(['id' => $published->id, 'title' => 'Published group event'])
+            ->assertJsonMissing(['title' => 'Draft group event'])
+            ->assertJsonMissing(['title' => 'Another group event']);
+        $this->getJson("/api/groups/{$privateGroup->id}/events")->assertNotFound();
+
+        $member = User::factory()->member()->create();
+        $this->actingAs($member, 'sanctum')->getJson("/api/groups/{$privateGroup->id}/events")->assertNotFound();
+        Membership::factory()->active()->create(['userId' => $member->id, 'groupId' => $privateGroup->id]);
+        $this->actingAs($member, 'sanctum')
+            ->getJson("/api/groups/{$privateGroup->id}/events")
+            ->assertOk()
+            ->assertJsonFragment(['title' => 'Private group event']);
     }
 }

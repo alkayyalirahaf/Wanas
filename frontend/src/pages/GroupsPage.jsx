@@ -13,7 +13,7 @@ const topicLabels = {
   'addiction-recovery': 'التعافي من الإدمان',
 }
 
-function GroupCard({ group, isAuthenticated, onJoin }) {
+function GroupCard({ group, isAuthenticated, membership, onJoin }) {
   return (
     <article className="overflow-hidden rounded-3xl border border-[#E9DCCB] bg-white shadow-sm">
       <Link className="block rounded-3xl focus:outline-none focus:ring-2 focus:ring-[#D9785D] focus:ring-offset-2" to={`/groups/${group.id}`} aria-label={`عرض تفاصيل مجموعة ${group.title}`}>
@@ -43,13 +43,21 @@ function GroupCard({ group, isAuthenticated, onJoin }) {
         </div>
       </Link>
       <div className="p-5 pt-5 sm:p-6 sm:pt-5">
-        {isAuthenticated ? (
+        {isAuthenticated ? (!membership || membership.loading) ? (
+          <p className="rounded-xl bg-[#F5F0EA] px-4 py-3 text-center text-sm text-[#645D65]" role="status">جارٍ التحقق من حالة عضويتك…</p>
+        ) : membership?.error ? (
+          <p className="rounded-xl bg-[#FFF4F1] px-4 py-3 text-center text-sm text-[#8F433C]" role="alert">تعذّر التحقق من حالة العضوية. يمكنك مراجعة تفاصيل المجموعة.</p>
+        ) : membership?.status === 'Active' ? (
+          <p className="rounded-xl bg-[#EEF3ED] px-4 py-3 text-center font-semibold text-[#49654F]" role="status">أنت عضو في هذه المجموعة</p>
+        ) : membership?.status === 'Pending' ? (
+          <p className="rounded-xl bg-[#FFF5E8] px-4 py-3 text-center font-semibold text-[#8C5A22]" role="status">طلبك قيد المراجعة</p>
+        ) : (
             <button
               className="w-full rounded-xl bg-[#49324F] px-5 py-3 font-semibold text-white transition hover:bg-[#38263D] focus:outline-none focus:ring-2 focus:ring-[#D9785D] focus:ring-offset-2"
               type="button"
               onClick={() => onJoin(group)}
             >
-              طلب الانضمام
+              {membership?.status === 'Rejected' || membership?.status === 'Left' ? 'إرسال طلب جديد' : 'طلب الانضمام'}
             </button>
           ) : (
             <Link
@@ -81,6 +89,7 @@ export default function GroupsPage() {
   const [joinLoading, setJoinLoading] = useState(false)
   const [joinError, setJoinError] = useState('')
   const [joinSuccess, setJoinSuccess] = useState('')
+  const [memberships, setMemberships] = useState({})
 
   useEffect(() => {
     let isCurrent = true
@@ -91,11 +100,14 @@ export default function GroupsPage() {
       try {
         const response = await axiosInstance.get('/groups', {
           params: { search: search || undefined, topic: topic || undefined, page },
-          skipAuth: true,
         })
         if (!isCurrent) return
         const result = response.data
         setGroups(Array.isArray(result.data) ? result.data : [])
+        setMemberships(Object.fromEntries((result.data || []).map((group) => [
+          group.id,
+          { loading: false, status: group.current_user_membership_status || null, error: '' },
+        ])))
         setPagination({
           current_page: result.current_page || 1,
           last_page: result.last_page || 1,
@@ -156,6 +168,7 @@ export default function GroupsPage() {
         privacyAgreement,
       })
       const status = response.data?.membership?.status
+      setMemberships((current) => ({ ...current, [selectedGroup.id]: { loading: false, status: status || (selectedGroup.isPrivate ? 'Pending' : 'Active'), error: '' } }))
       setJoinSuccess(status === 'Pending' || selectedGroup.isPrivate
         ? 'تم إرسال طلبك بنجاح. سيبقى قيد المراجعة حتى يوافق مسؤول المجموعة.'
         : 'تم انضمامك إلى المجموعة بنجاح. نتمنى لك تجربة داعمة ومريحة.')
@@ -250,7 +263,7 @@ export default function GroupsPage() {
           ) : (
             <>
               <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                {groups.map((group) => <GroupCard key={group.id} group={group} isAuthenticated={isAuthenticated} onJoin={openJoinForm} />)}
+                {groups.map((group) => <GroupCard key={group.id} group={group} isAuthenticated={isAuthenticated} membership={memberships[group.id]} onJoin={openJoinForm} />)}
               </div>
               {pagination.last_page > 1 && (
                 <nav className="mt-8 flex items-center justify-center gap-4" aria-label="صفحات المجموعات">
