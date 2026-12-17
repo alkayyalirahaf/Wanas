@@ -90,7 +90,7 @@ class GroupController extends Controller
             return response()->json(['status' => 'error', 'message' => 'Group not found.'], 404);
         }
 
-        $userId = $request->user()?->id;
+        $userId = $request->user('sanctum')?->id;
         if ($group->isPrivate && ($userId === null || (int) $group->ownerId !== (int) $userId)) {
             $isActiveMember = $userId !== null && Membership::query()
                 ->where('groupId', $group->id)

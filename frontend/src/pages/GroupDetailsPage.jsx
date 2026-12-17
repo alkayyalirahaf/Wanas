@@ -392,7 +392,7 @@ function GroupEventCard({ event }) {
     : 'سيُعلن عن الموعد'
 
   return (
-    <article className="overflow-hidden rounded-2xl border border-[#E9DCCB] bg-[#FFFEFC]">
+    <Link to={`/events/${event.id}`} className="block overflow-hidden rounded-2xl border border-[#E9DCCB] bg-[#FFFEFC] text-inherit no-underline transition-shadow hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#805F7D]">
       {event.coverImageUrl && <img className="h-44 w-full object-cover" src={event.coverImageUrl} alt="" loading="lazy" />}
       <div className="p-5">
         <h3 className="text-lg font-bold">{event.title}</h3>
@@ -404,7 +404,7 @@ function GroupEventCard({ event }) {
           {event.host?.name && <div><dt className="inline font-semibold text-[#49324F]">المضيف: </dt><dd className="inline">{event.host.name}</dd></div>}
         </dl>
       </div>
-    </article>
+    </Link>
   )
 }
 

@@ -68,8 +68,8 @@ export default function LandingPage() {
               <span className="section-kicker">مساعد وَنَس الذكي</span>
               <h2>ابدأ بسؤال،<br /><em>واكتشف ما يناسبك.</em></h2>
               <p>يساعدك المساعد على استكشاف الأخصائيين ومجموعات الدعم والفعاليات المناسبة لما تبحث عنه.</p>
-              <p className="assistant-note">يتطلب استخدام المساعد تسجيل الدخول إلى حسابك. واجهة المحادثة ليست جزءاً من صفحة التعريف هذه.</p>
-              <Link className="button-plum assistant-cta" to={isAuthenticated ? rolePath(user.role) : '/login'}>{isAuthenticated ? 'الانتقال إلى حسابك' : 'سجّل الدخول لاستخدام المساعد'}<span aria-hidden="true">←</span></Link>
+              <p className="assistant-note">يتطلب استخدام المساعد تسجيل الدخول إلى حسابك.</p>
+              <Link className="button-plum assistant-cta" to={isAuthenticated ? '/ai-assistant' : '/login'} state={!isAuthenticated ? { from: { pathname: '/ai-assistant' } } : undefined}>{isAuthenticated ? 'ابدأ محادثة مع المساعد' : 'سجّل الدخول لاستخدام المساعد'}<span aria-hidden="true">←</span></Link>
             </div>
           </section>
         </div>

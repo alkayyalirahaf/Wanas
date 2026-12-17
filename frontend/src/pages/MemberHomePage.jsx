@@ -321,7 +321,7 @@ export default function MemberHomePage() {
             <Link className="member-specialist-link" to="#specialists">تعرّف على الأخصائيين <span aria-hidden="true">←</span></Link>
           </section>
 
-          <section className="member-assistant-strip" id="assistant"><div className="assistant-mark" aria-hidden="true">و</div><div><span className="member-kicker">مساعد وَنَس الذكي</span><h2>ابدأ بسؤال، واكتشف ما يناسبك.</h2><p>تعرّف على فكرة المساعد الذكي واكتشف كيف يساعدك في استكشاف خيارات الدعم المتاحة.</p></div><Link to="#assistant" className="member-assistant-link">تعرّف على المساعد <span aria-hidden="true">←</span></Link></section>
+          <section className="member-assistant-strip" id="assistant"><div className="assistant-mark" aria-hidden="true">و</div><div><span className="member-kicker">مساعد وَنَس الذكي</span><h2>ابدأ بسؤال، واكتشف ما يناسبك.</h2><p>تعرّف على فكرة المساعد الذكي واكتشف كيف يساعدك في استكشاف خيارات الدعم المتاحة.</p></div><Link to="/ai-assistant" className="member-assistant-link">ابدأ محادثة <span aria-hidden="true">←</span></Link></section>
 
           <section className="member-account-bar" id="account"><div><span className="member-kicker">حسابك</span><strong>{user.email}</strong></div></section>
         </div>

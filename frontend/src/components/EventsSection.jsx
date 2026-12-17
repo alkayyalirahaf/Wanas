@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import axiosInstance from '../api/axiosInstance'
 import { useAuth } from '../context/authState'
-import { rolePath } from './rolePath'
 import { getApiError } from './apiMessages'
 
 const locationLabels = { online: 'عبر الإنترنت', indoor: 'مكان داخلي', outdoor: 'مكان خارجي' }
@@ -20,7 +19,7 @@ export default function EventsSection({ showAll = false, lazyLoad = false }) {
   const [loadedPage, setLoadedPage] = useState(0)
   const [pagination, setPagination] = useState({ current_page: 1, last_page: 1, total: 0 })
   const [error, setError] = useState('')
-  const { isAuthenticated, user, token } = useAuth()
+  const { token } = useAuth()
   const sectionRef = useRef(null)
   const requestedPage = showAll ? page : 1
   const loading = shouldLoad && loadedPage !== requestedPage
@@ -65,8 +64,6 @@ export default function EventsSection({ showAll = false, lazyLoad = false }) {
     }
   }, [token, requestedPage, shouldLoad])
 
-  const restrictedActionPath = isAuthenticated ? rolePath(user.role) : '/login'
-
   return (
     <section ref={sectionRef} className="content-section events-section" id="events">
       <div className="section-heading-row"><div className="section-heading-copy"><span className="section-kicker">لقاءات تفتح باب التواصل</span><h2>فعاليات قادمة، <em>ولحظات تجمعنا.</em></h2><p>اطّلع على الفعاليات المنشورة والمتاحة، وتعرّف على تفاصيلها.</p></div><span className="section-side-note">تعلّم · مشاركة · تواصل</span></div>
@@ -75,14 +72,14 @@ export default function EventsSection({ showAll = false, lazyLoad = false }) {
       {!loading && !error && events.length === 0 && <div className="section-state empty-state">لا توجد فعاليات قادمة متاحة للعرض حالياً.</div>}
       {!loading && !error && events.length > 0 && <div className="event-grid">
         {(showAll ? events : events.slice(0, 3)).map((event) => (
-          <article className="event-card" key={event.id}>
+          <Link className="event-card event-card-link" key={event.id} to={`/events/${event.id}`} aria-label={`عرض تفاصيل الفعالية: ${event.title}`}>
             <div className="event-cover"><img src={event.coverImageUrl || '/images/event-workshop.jpg'} alt="" loading="lazy" onError={(imageEvent) => { imageEvent.currentTarget.src = '/images/event-workshop.jpg' }} /><span className="event-location-type">{locationLabels[event.locationType] || 'فعالية وَنَس'}</span></div>
             <div className="event-card-body"><span className="event-date">◷ {formatEventDate(event.startsAt)}</span><h3>{event.title}</h3>{event.description && <p>{event.description}</p>}
               <div className="event-detail"><span>المكان</span><strong>{event.locationDetails || locationLabels[event.locationType] || 'سيُعلن عن المكان'}</strong></div>
               {(event.group?.title || event.host?.name) && <div className="event-detail"><span>{event.group?.title ? 'المجموعة' : 'المضيف'}</span><strong>{event.group?.title || event.host?.name}</strong></div>}
-              <Link className="card-action" to={restrictedActionPath}>{isAuthenticated ? 'تابع من حسابك' : 'سجّل الدخول للتسجيل'}<span aria-hidden="true">←</span></Link>
+              <span className="card-action">عرض التفاصيل<span aria-hidden="true">←</span></span>
             </div>
-          </article>
+          </Link>
         ))}
       </div>}
       {!showAll && !loading && !error && pagination.total > 3 && (

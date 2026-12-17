@@ -10,10 +10,13 @@ import FacilitatorApplicationPage from './pages/FacilitatorApplicationPage'
 import GroupDetailsPage from './pages/GroupDetailsPage'
 import MyGroupsPage from './pages/MyGroupsPage'
 import EventsPage from './pages/EventsPage'
+import EventDetailsPage from './pages/EventDetailsPage'
 import ProfilePage from './pages/ProfilePage'
 import SpecialistsPage from './pages/SpecialistsPage'
 import SpecialistDetailsPage from './pages/SpecialistDetailsPage'
 import MyBookingsPage from './pages/MyBookingsPage'
+import MyEventsPage from './pages/MyEventsPage'
+import AIAssistantPage from './pages/AIAssistantPage'
 import { useAuth } from './context/authState'
 
 function HomePageRoute() {
@@ -37,10 +40,13 @@ export default function App() {
       <Route path="/groups" element={<GroupsPage />} />
       <Route path="/groups/:id" element={<GroupDetailsPage />} />
       <Route path="/events" element={<EventsPage />} />
+      <Route path="/events/:id" element={<EventDetailsPage />} />
+      <Route path="/ai-assistant" element={<ProtectedRoute><AIAssistantPage /></ProtectedRoute>} />
       <Route path="/specialists" element={<SpecialistsPage />} />
       <Route path="/specialists/:id" element={<SpecialistDetailsPage />} />
       <Route path="/account/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
       <Route path="/account/member/groups" element={<ProtectedRoute allowedRoles={['member']}><MyGroupsPage /></ProtectedRoute>} />
+      <Route path="/account/member/events" element={<ProtectedRoute allowedRoles={['member']}><MyEventsPage /></ProtectedRoute>} />
       <Route path="/account/member/bookings" element={<ProtectedRoute allowedRoles={['member']}><MyBookingsPage /></ProtectedRoute>} />
       <Route path="/account/:role" element={<ProtectedRoute><AccountPage /></ProtectedRoute>} />
       <Route path="/account/member/facilitator-application" element={<ProtectedRoute allowedRoles={['member', 'facilitator']}><FacilitatorApplicationPage /></ProtectedRoute>} />

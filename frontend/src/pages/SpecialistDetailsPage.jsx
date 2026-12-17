@@ -10,6 +10,20 @@ import { useAuth } from '../context/authState'
 
 const stripePublishableKey = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY
 const stripePromise = stripePublishableKey ? loadStripe(stripePublishableKey) : null
+const pendingGetRequests = new Map()
+
+function getSharedRequest(key, request) {
+  if (!pendingGetRequests.has(key)) {
+    const requestPromise = Promise.resolve()
+      .then(request)
+      .finally(() => {
+        if (pendingGetRequests.get(key) === requestPromise) pendingGetRequests.delete(key)
+      })
+    pendingGetRequests.set(key, requestPromise)
+  }
+
+  return pendingGetRequests.get(key)
+}
 
 function formatTime(value) {
   const date = new Date(value)
@@ -159,27 +173,45 @@ export default function SpecialistDetailsPage() {
 
   useEffect(() => {
     let isCurrent = true
-    axiosInstance.get(`/specialists/${id}`, { skipAuth: true })
-      .then((response) => { if (isCurrent) { setSpecialist(response.data || null); setError('') } })
-      .catch((requestError) => { if (isCurrent) { setError(getApiError(requestError)); setSpecialist(null) } })
-      .finally(() => { if (isCurrent) setLoadedSpecialistId(id) })
-    return () => { isCurrent = false }
-  }, [id])
+    const requests = [
+      getSharedRequest(`specialist:${id}`, () => axiosInstance.get(`/specialists/${id}`, { skipAuth: true }))
+        .then((response) => ({ response }), (requestError) => ({ requestError }))
+        .then((result) => {
+          if (!isCurrent) return
+          if (result.requestError) {
+            setError(getApiError(result.requestError))
+            setSpecialist(null)
+          } else {
+            setSpecialist(result.response.data || null)
+            setError('')
+          }
+          setLoadedSpecialistId(id)
+        }),
+    ]
 
-  useEffect(() => {
-    let isCurrent = true
-    if (!isAuthenticated) return () => { isCurrent = false }
+    if (isAuthenticated) {
+      requests.push(
+        getSharedRequest(`slots:${id}:${slotPage}`, () => axiosInstance.get(`/specialists/${id}/slots`, { params: { page: slotPage } }))
+          .then((response) => ({ response }), (requestError) => ({ requestError }))
+          .then((result) => {
+            if (!isCurrent) return
+            if (result.requestError) {
+              setSlotsError(getApiError(result.requestError))
+              setSlots([])
+            } else {
+              setSlots(Array.isArray(result.response.data?.data) ? result.response.data.data : [])
+              setSlotPagination({ current_page: result.response.data?.current_page || slotPage, last_page: result.response.data?.last_page || 1 })
+              setSlotsError('')
+            }
+            setLoadedSlotsId(`${id}:${slotPage}`)
+          }),
+      )
+    }
 
-    axiosInstance.get(`/specialists/${id}/slots`, { params: { page: slotPage } })
-      .then((response) => { if (isCurrent) {
-        setSlots(Array.isArray(response.data?.data) ? response.data.data : [])
-        setSlotPagination({ current_page: response.data?.current_page || slotPage, last_page: response.data?.last_page || 1 })
-        setSlotsError('')
-      } })
-      .catch((requestError) => { if (isCurrent) { setSlotsError(getApiError(requestError)); setSlots([]) } })
-      .finally(() => { if (isCurrent) setLoadedSlotsId(slotRequestKey) })
+    Promise.all(requests)
+
     return () => { isCurrent = false }
-  }, [id, isAuthenticated, slotPage, slotRequestKey])
+  }, [id, isAuthenticated, slotPage])
 
   async function submitBooking(slotId) {
     if (!slotId || bookingLoading) return

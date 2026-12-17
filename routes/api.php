@@ -183,6 +183,8 @@ Route::middleware('auth:sanctum')->group(function () {
 
 
     // AI Assistant
+    Route::get('/ai-assistant/sessions', [AIAssistantController::class, 'index']);
+    Route::get('/ai-assistant/sessions/{sessionId}', [AIAssistantController::class, 'show']);
     Route::post('/ai-assistant/chat', [AIAssistantController::class, 'send']);
 
     Route::post('/logout', [AuthController::class, 'logout']);

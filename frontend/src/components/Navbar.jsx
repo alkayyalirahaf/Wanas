@@ -17,7 +17,7 @@ const memberNavigationLinks = [
   { label: 'الأخصائيون', href: '/specialists' },
   { label: 'استكشف المجموعات', href: '/groups' },
   { label: 'الفعاليات', href: '/events' },
-  { label: 'المساعد الذكي', href: '#assistant' },
+  { label: 'المساعد الذكي', href: '/ai-assistant' },
 ]
 
 const accountLabels = {
@@ -44,7 +44,7 @@ export default function Navbar() {
   const memberAccountLinks = user?.role === 'member' ? [
     { label: 'تفاصيل حسابي', href: accountHref },
     { label: 'مجموعاتي', href: '/account/member/groups' },
-    { label: 'فعالياتي', href: `${rolePath('member')}#my-events` },
+    { label: 'فعالياتي', href: '/account/member/events' },
     { label: 'حجوزاتي', href: '/account/member/bookings' },
   ] : [{ label: 'تفاصيل حسابي', href: accountHref }]
 

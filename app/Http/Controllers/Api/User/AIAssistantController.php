@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\User;
 
 use App\Http\Controllers\Controller;
 use App\Models\AiSession;
+use App\Models\AiMessage;
 use Illuminate\Http\Request;
 use Illuminate\Http\Client\ConnectionException;
 use App\Services\GeminiService;
@@ -12,6 +13,41 @@ use Illuminate\Support\Facades\Log;
 
 class AIAssistantController extends Controller
 {
+    public function index(Request $request)
+    {
+        $sessions = AiSession::query()
+            ->where('userId', $request->user()->id)
+            ->select(['id', 'title', 'created_at', 'updated_at'])
+            ->addSelect([
+                'preview' => AiMessage::query()
+                    ->select('content')
+                    ->whereColumn('sessionId', 'ai_sessions.id')
+                    ->where('role', 'user')
+                    ->orderBy('id')
+                    ->limit(1),
+            ])
+            ->orderByDesc('updated_at')
+            ->paginate(20);
+
+        return response()->json($sessions);
+    }
+
+    public function show(Request $request, int $sessionId)
+    {
+        $session = $request->user()->aiSessions()
+            ->whereKey($sessionId)
+            ->first(['id', 'title', 'created_at', 'updated_at']);
+
+        if (!$session) {
+            return response()->json(['message' => 'Conversation not found.'], 404);
+        }
+
+        return response()->json([
+            'session' => $session,
+            'messages' => $session->messages()->get(['id', 'role', 'content', 'created_at']),
+        ]);
+    }
+
     public function send(
         Request $request,
         GeminiService $geminiService,
@@ -351,6 +387,8 @@ class AIAssistantController extends Controller
             'role' => 'assistant',
             'content' => $finalAnswer['reply'],
         ]);
+
+        $session->touch();
 
         return response()->json([
             'sessionId' => $session->id,

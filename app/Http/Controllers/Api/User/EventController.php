@@ -61,7 +61,7 @@ public function index(Request $request)
         'location' => ['nullable', 'string', 'max:255'],
     ]);
 
-    $query = $this->visibleUpcomingEvents($request->user()?->id);
+    $query = $this->visibleUpcomingEvents($request->user('sanctum')?->id);
 
     // Search by event name.
     if (!empty($validated['eventName'])) {
@@ -225,13 +225,18 @@ public function index(Request $request)
 
     public function show($id)
     {
-        $event = $this->visibleUpcomingEvents(request()->user()?->id)
+        $user = request()->user('sanctum');
+        $event = $this->visibleUpcomingEvents($user?->id)
             ->with([
                 'group:id,title,isPrivate',
                 'host:id,name',
             ])
             ->withCount('attendees')
             ->findOrFail($id);
+
+        $event->setAttribute('isRegistered', $user
+            ? $event->attendees()->where('userId', $user->id)->exists()
+            : null);
 
         return response()->json($event);
     }
