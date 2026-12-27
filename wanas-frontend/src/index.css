@@ -1,0 +1,42 @@
+@import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;600;700;800&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --color-wanas-ink: #302b32;
+  --color-wanas-muted: #766d77;
+  --color-wanas-plum: #49324f;
+  --color-wanas-plum-deep: #38263e;
+  --color-wanas-coral: #d9785d;
+  --color-wanas-beige: #e9dccb;
+  --color-wanas-lavender: #b9a8c9;
+  --color-wanas-cream: #faf6f0;
+  --color-wanas-line: #e9dfd3;
+}
+
+:root {
+  font-family: 'Tajawal', 'Noto Sans Arabic', Tahoma, Arial, sans-serif;
+  color: #302b32;
+  background: #faf6f0;
+  font-weight: 400;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  --ink: #302b32;
+  --muted: #766d77;
+  --plum: #49324f;
+  --plum-deep: #38263e;
+  --coral: #d9785d;
+  --beige: #e9dccb;
+  --lavender: #b9a8c9;
+  --cream: #faf6f0;
+  --line: #e9dfd3;
+}
+
+html, body, #root { min-height: 100%; direction: rtl; }
+body { margin: 0; min-width: 320px; }
+button, input, textarea { font: inherit; }
+button, a { -webkit-tap-highlight-color: transparent; }
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible {
+  outline: 3px solid var(--coral);
+  outline-offset: 3px;
+}
