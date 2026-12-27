@@ -1,275 +1,321 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import axiosInstance from '../api/axiosInstance'
-import { getApiError } from '../components/apiMessages'
-import Footer from '../components/Footer'
-import Navbar from '../components/Navbar'
-import { useAuth } from '../context/authState'
+import { useSelector } from 'react-redux'
+import PublicLayout from '../components/layout/PublicLayout.jsx'
+import api from '../services/axios.js'
 
-const locationLabels = { online: 'عبر الإنترنت', indoor: 'مكان داخلي', outdoor: 'مكان خارجي' }
-const pendingEventRequests = new Map()
-
-function getSharedEventRequest(key, request) {
-  if (!pendingEventRequests.has(key)) {
-    const requestPromise = Promise.resolve()
-      .then(request)
-      .finally(() => {
-        if (pendingEventRequests.get(key) === requestPromise) pendingEventRequests.delete(key)
-      })
-    pendingEventRequests.set(key, requestPromise)
-  }
-
-  return pendingEventRequests.get(key)
+const locationLabels = {
+  online: 'عبر الإنترنت',
+  indoor: 'مكان داخلي',
+  outdoor: 'مكان خارجي',
 }
 
-function formatDate(value) {
+function formatEventDate(value, options) {
   if (!value) return 'سيُعلن عن الموعد'
+
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return 'سيُعلن عن الموعد'
-  return new Intl.DateTimeFormat('ar-JO', { dateStyle: 'full', timeStyle: 'short' }).format(date)
+
+  return new Intl.DateTimeFormat('ar-JO', {
+    timeZone: 'Asia/Amman',
+    ...options,
+  }).format(date)
 }
 
-export default function EventDetailsPage() {
+function EventDetailsPage() {
   const { id } = useParams()
   const location = useLocation()
   const navigate = useNavigate()
-  const { isAuthenticated, user } = useAuth()
+  const isAuthenticated = useSelector((state) => state.auth.isAuthenticated)
   const [event, setEvent] = useState(null)
-  const [loadedKey, setLoadedKey] = useState('')
-  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(false)
   const [notFound, setNotFound] = useState(false)
+  const [imageFailed, setImageFailed] = useState(false)
   const [registrationLoading, setRegistrationLoading] = useState(false)
   const [unregistrationLoading, setUnregistrationLoading] = useState(false)
   const [confirmUnregistration, setConfirmUnregistration] = useState(false)
   const [registrationError, setRegistrationError] = useState('')
   const [registrationMessage, setRegistrationMessage] = useState('')
   const [retryCount, setRetryCount] = useState(0)
-  const pageIsMounted = useRef(false)
-  const unregistrationLock = useRef(false)
-  const requestKey = `${id}:${isAuthenticated ? user?.id || 'authenticated' : 'guest'}:${retryCount}`
-  const loading = loadedKey !== requestKey
-  const currentEvent = loading ? null : event
-  const currentError = loading ? '' : error
-  const isRegistered = currentEvent?.isRegistered === true
-  const registrationKnown = typeof currentEvent?.isRegistered === 'boolean'
-
-  useEffect(() => {
-    pageIsMounted.current = true
-    return () => { pageIsMounted.current = false }
-  }, [])
+  const isRegistered = event?.isRegistered === true
+  const registrationKnown = typeof event?.isRegistered === 'boolean'
 
   useEffect(() => {
     let isCurrent = true
 
-    getSharedEventRequest(`event:${requestKey}`, () => axiosInstance.get(`/events/${id}`))
-      .then((response) => {
+    async function fetchEvent() {
+      setLoading(true)
+      setEvent(null)
+      setError(false)
+      setNotFound(false)
+      setImageFailed(false)
+
+      if (!id || !/^[1-9]\d*$/.test(id)) {
+        setNotFound(true)
+        setLoading(false)
+        return
+      }
+
+      try {
+        const response = await api.get('/events/' + id)
+        if (isCurrent) setEvent(response.data || null)
+      } catch (requestError) {
         if (!isCurrent) return
-        if (!response.data?.id) {
-          setEvent(null)
-          setError('لم تُرجع الخدمة تفاصيل لهذه الفعالية.')
+
+        if (requestError.response?.status === 404) {
           setNotFound(true)
-          return
+        } else {
+          setError(true)
         }
-        setEvent(response.data)
-        setError('')
-        setNotFound(false)
-        setRegistrationError('')
-        setRegistrationMessage('')
-      })
-      .catch((requestError) => {
-        if (!isCurrent) return
-        setEvent(null)
-        setError(getApiError(requestError))
-        setNotFound(requestError.response?.status === 404)
-      })
-      .finally(() => {
-        if (isCurrent) setLoadedKey(requestKey)
-      })
+      } finally {
+        if (isCurrent) setLoading(false)
+      }
+    }
 
-    return () => { isCurrent = false }
-  }, [id, requestKey])
+    fetchEvent()
 
-  async function registerForEvent() {
+    return () => {
+      isCurrent = false
+    }
+  }, [id, isAuthenticated, retryCount])
+
+  function handleRegistrationClick() {
     if (!isAuthenticated) {
-      navigate('/login', { state: { from: { pathname: location.pathname, search: location.search } } })
+      navigate('/login', {
+        state: {
+          from: {
+            pathname: location.pathname,
+            search: location.search,
+            hash: location.hash,
+          },
+        },
+      })
       return
     }
+
     if (registrationLoading || isRegistered || !registrationKnown) return
 
-    setRegistrationLoading(true)
-    setRegistrationError('')
-    setRegistrationMessage('')
+    async function registerForEvent() {
+      setRegistrationLoading(true)
+      setRegistrationError('')
+      setRegistrationMessage('')
 
-    try {
-      await axiosInstance.post(`/events/${id}/register`)
-      if (!pageIsMounted.current) return
-      setEvent((current) => current ? {
-        ...current,
-        isRegistered: true,
-        attendees_count: Number(current.attendees_count || 0) + 1,
-      } : current)
-      setRegistrationMessage('تم تسجيلك في الفعالية بنجاح. يسعدنا انضمامك!')
-    } catch (requestError) {
-      if (!pageIsMounted.current) return
-      const status = requestError.response?.status
-      const message = requestError.response?.data?.message?.toLowerCase() || ''
+      try {
+        await api.post('/events/' + id + '/register')
+        setEvent((currentEvent) => currentEvent ? {
+          ...currentEvent,
+          isRegistered: true,
+          attendees_count: Number(currentEvent.attendees_count || 0) + 1,
+        } : currentEvent)
+        setRegistrationMessage('تم تسجيلك في الفعالية بنجاح. يسعدنا انضمامك!')
+      } catch (requestError) {
+        const status = requestError.response?.status
+        const message = requestError.response?.data?.message?.toLowerCase() || ''
 
-      if (status === 409 && message.includes('already registered')) {
-        setEvent((current) => current ? { ...current, isRegistered: true } : current)
-        setRegistrationMessage('أنت مسجل بالفعل في هذه الفعالية.')
-      } else if (status === 409 && message.includes('fully booked')) {
-        setRegistrationError('اكتملت مقاعد هذه الفعالية حالياً.')
-      } else if (status === 403) {
-        setRegistrationError('يتطلب التسجيل في هذه الفعالية عضوية نشطة في مجموعتها الخاصة.')
-      } else {
-        setRegistrationError(getApiError(requestError))
+        if (status === 409 && message.includes('already registered')) {
+          setEvent((currentEvent) => currentEvent ? { ...currentEvent, isRegistered: true } : currentEvent)
+          setRegistrationMessage('أنت مسجل بالفعل في هذه الفعالية.')
+        } else if (status === 409 && message.includes('fully booked')) {
+          setRegistrationError('اكتملت مقاعد هذه الفعالية حالياً.')
+        } else if (status === 403) {
+          setRegistrationError('يتطلب التسجيل في هذه الفعالية عضوية نشطة في مجموعتها الخاصة.')
+        } else {
+          setRegistrationError(requestError.response?.data?.message || 'تعذر تسجيلك في الفعالية حالياً.')
+        }
+      } finally {
+        setRegistrationLoading(false)
       }
-    } finally {
-      if (pageIsMounted.current) setRegistrationLoading(false)
     }
+
+    registerForEvent()
   }
 
   async function unregisterFromEvent() {
     if (!isAuthenticated) {
-      navigate('/login', { state: { from: { pathname: location.pathname, search: location.search } } })
+      navigate('/login', {
+        state: {
+          from: {
+            pathname: location.pathname,
+            search: location.search,
+            hash: location.hash,
+          },
+        },
+      })
       return
     }
-    if (!isRegistered || unregistrationLock.current) return
 
-    unregistrationLock.current = true
+    if (!isRegistered || unregistrationLoading) return
+
     setUnregistrationLoading(true)
     setRegistrationError('')
     setRegistrationMessage('')
+
     try {
-      await axiosInstance.delete(`/events/${id}/unregister`)
-      if (!pageIsMounted.current) return
-      setEvent((current) => {
-        if (!current) return current
-        const nextEvent = { ...current, isRegistered: false }
-        if (current.attendees_count !== null && current.attendees_count !== undefined) {
-          nextEvent.attendees_count = Math.max(0, Number(current.attendees_count || 0) - 1)
+      await api.delete('/events/' + id + '/unregister')
+      setEvent((currentEvent) => {
+        if (!currentEvent) return currentEvent
+        return {
+          ...currentEvent,
+          isRegistered: false,
+          attendees_count: Math.max(0, Number(currentEvent.attendees_count || 0) - 1),
         }
-        return nextEvent
       })
       setConfirmUnregistration(false)
-      setRegistrationMessage('تم إلغاء انضمامك إلى الفعالية بنجاح.')
+      setRegistrationMessage('تم إلغاء تسجيلك في الفعالية بنجاح.')
     } catch (requestError) {
-      if (!pageIsMounted.current) return
-      setRegistrationError(requestError.response?.status === 404
-        ? 'تعذر العثور على تسجيلك في هذه الفعالية. ربما أُلغي مسبقاً أو لم تعد الفعالية متاحة.'
-        : getApiError(requestError))
+      if (requestError.response?.status === 404) {
+        setRegistrationError('تعذر العثور على تسجيلك في هذه الفعالية. ربما أُلغي مسبقاً أو لم تعد الفعالية متاحة.')
+      } else {
+        setRegistrationError(requestError.response?.data?.message || 'تعذر إلغاء التسجيل حالياً.')
+      }
     } finally {
-      unregistrationLock.current = false
-      if (pageIsMounted.current) setUnregistrationLoading(false)
+      setUnregistrationLoading(false)
     }
   }
 
-  const organizerName = currentEvent?.group?.title || currentEvent?.host?.name
-  const dateText = currentEvent?.startsAt
-    ? `${formatDate(currentEvent.startsAt)}${currentEvent.endsAt ? ` — ${new Intl.DateTimeFormat('ar-JO', { timeStyle: 'short' }).format(new Date(currentEvent.endsAt))}` : ''}`
-    : 'سيُعلن عن الموعد'
-
   return (
-    <div dir="rtl" lang="ar" className="min-h-screen bg-[#FAF6F0] text-[#49324F]">
-      <Navbar />
-      <main className="mx-auto min-h-[60vh] max-w-5xl px-4 py-8 sm:px-6 sm:py-12">
-        <Link className="font-semibold text-[#8F554D] hover:underline" to="/events">← العودة إلى الفعاليات</Link>
+    <PublicLayout>
+      <main className="min-h-[60vh] bg-wanas-cream px-4 py-8 text-wanas-plum sm:px-6 sm:py-12">
+        <div className="mx-auto max-w-6xl">
+          <Link className="inline-flex items-center gap-2 font-bold text-wanas-lavender hover:text-wanas-plum" to="/events">
+            <span aria-hidden="true">→</span>
+            العودة إلى الفعاليات
+          </Link>
 
-        {loading && <p className="mt-8 rounded-2xl bg-white p-8 text-center text-[#645D65]" role="status">جارٍ تحميل تفاصيل الفعالية…</p>}
-
-        {!loading && currentError && (
-          <section className="mt-8 rounded-2xl border border-[#E6B9B2] bg-white p-6 sm:p-8" role="alert">
-            <h1 className="text-2xl font-bold">{notFound ? 'الفعالية غير متاحة' : 'تعذر تحميل الفعالية'}</h1>
-            <p className="mt-3 leading-7 text-[#645D65]">{notFound ? 'قد تكون الفعالية خاصة أو انتهت أو لم تعد منشورة.' : currentError}</p>
-            {!notFound && <button className="mt-5 rounded-xl bg-[#49324F] px-5 py-3 font-bold text-white hover:bg-[#38263E]" type="button" onClick={() => setRetryCount((count) => count + 1)}>إعادة المحاولة</button>}
-          </section>
-        )}
-
-        {!loading && !currentError && currentEvent && (
-          <>
-            <article className="mt-7 overflow-hidden rounded-3xl border border-[#E9DCCB] bg-white shadow-sm">
-              {currentEvent.coverImageUrl && (
+          {loading && (
+            <p className="mt-8 rounded-2xl border border-wanas-line bg-white px-5 py-12 text-center text-wanas-muted" role="status">
+              جارٍ تحميل تفاصيل الفعالية…
+            </p>
+          )}
+          {!loading && error && (
+            <section className="mt-8 rounded-2xl border border-[#e6b9b2] bg-[#fff4f1] p-6 text-[#8f433c]" role="alert">
+              <h1 className="text-2xl font-bold">تعذر تحميل الفعالية</h1>
+              <p className="mt-2 leading-7">حدثت مشكلة أثناء تحميل التفاصيل. حاول مرة أخرى لاحقاً.</p>
+            </section>
+          )}
+          {!loading && notFound && (
+            <section className="mt-8 rounded-2xl border border-wanas-line bg-white p-6 text-wanas-muted" role="status">
+              <h1 className="text-2xl font-bold text-wanas-plum">لم نعثر على هذه الفعالية</h1>
+              <p className="mt-2 leading-7">قد تكون الفعالية غير متاحة أو أن رابطها غير صحيح.</p>
+            </section>
+          )}
+          {!loading && !error && !notFound && event && (
+            <article className="mt-7 overflow-hidden rounded-3xl border border-wanas-line bg-white shadow-sm">
+              {event.coverImageUrl && !imageFailed && (
                 <img
-                  className="max-h-[420px] w-full bg-[#F8F5F1] object-cover"
-                  src={currentEvent.coverImageUrl}
+                  className="max-h-[420px] w-full bg-[#f8f5f1] object-cover"
+                  src={event.coverImageUrl}
                   alt=""
                   loading="lazy"
-                  onError={(imageEvent) => { imageEvent.currentTarget.style.display = 'none' }}
+                  onError={() => setImageFailed(true)}
                 />
               )}
               <div className="p-5 sm:p-8 lg:p-10">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-full bg-[#F4EEF3] px-3 py-1 text-sm font-bold text-[#805F7D]">{locationLabels[currentEvent.locationType] || 'فعالية وَنَس'}</span>
-                  {currentEvent.group?.isPrivate && <span className="rounded-full bg-[#FFF5E8] px-3 py-1 text-sm font-bold text-[#8C5A22]">فعالية مجموعة خاصة</span>}
+                  <span className="rounded-full bg-[#f4eef3] px-3 py-1 text-sm font-bold text-wanas-plum">
+                    {locationLabels[event.locationType] || 'فعالية وَنَس'}
+                  </span>
+                  {event.group?.isPrivate && (
+                    <span className="rounded-full bg-[#fff5e8] px-3 py-1 text-sm font-bold text-[#8c5a22]">
+                      فعالية مجموعة خاصة
+                    </span>
+                  )}
                 </div>
-                <h1 className="mt-4 text-3xl font-bold leading-tight sm:text-4xl">{currentEvent.title}</h1>
-                {currentEvent.description && <p className="mt-5 whitespace-pre-line leading-8 text-[#645D65]">{currentEvent.description}</p>}
+
+                <h1 className="mt-4 text-3xl leading-tight font-bold sm:text-4xl">{event.title}</h1>
+                {event.description && (
+                  <p className="mt-5 whitespace-pre-line leading-8 text-wanas-muted">{event.description}</p>
+                )}
 
                 <dl className="mt-7 grid gap-3 sm:grid-cols-2">
-                  <div className="rounded-xl bg-[#F8F5F1] p-4 sm:col-span-2">
-                    <dt className="text-sm text-[#766D75]">التاريخ والوقت</dt>
-                    <dd className="mt-1 font-bold">{dateText}</dd>
+                  <div className="rounded-xl bg-[#f8f5f1] p-4 sm:col-span-2">
+                    <dt className="text-sm text-wanas-muted">التاريخ والوقت</dt>
+                    <dd className="mt-1 font-bold">
+                      {formatEventDate(event.startsAt, { dateStyle: 'full', timeStyle: 'short' })}
+                      {event.endsAt && ' — ' + formatEventDate(event.endsAt, { timeStyle: 'short' })}
+                    </dd>
                   </div>
-                  <div className="rounded-xl bg-[#F8F5F1] p-4">
-                    <dt className="text-sm text-[#766D75]">نوع المكان</dt>
-                    <dd className="mt-1 font-bold">{locationLabels[currentEvent.locationType] || currentEvent.locationType}</dd>
-                  </div>
-                  <div className="rounded-xl bg-[#F8F5F1] p-4">
-                    <dt className="text-sm text-[#766D75]">الموقع</dt>
-                    <dd className="mt-1 font-bold">{currentEvent.locationDetails || 'سيُعلن عن المكان'}</dd>
-                  </div>
-                  {organizerName && <div className="rounded-xl bg-[#F8F5F1] p-4"><dt className="text-sm text-[#766D75]">الجهة المنظمة</dt><dd className="mt-1 font-bold">{organizerName}</dd></div>}
-                  {currentEvent.host?.name && currentEvent.group?.title && <div className="rounded-xl bg-[#F8F5F1] p-4"><dt className="text-sm text-[#766D75]">الميسّر</dt><dd className="mt-1 font-bold">{currentEvent.host.name}</dd></div>}
-                  {currentEvent.capacity !== null && currentEvent.capacity !== undefined && <div className="rounded-xl bg-[#F8F5F1] p-4"><dt className="text-sm text-[#766D75]">المقاعد</dt><dd className="mt-1 font-bold">{currentEvent.attendees_count ?? 0} من {currentEvent.capacity}</dd></div>}
+                  {event.locationType && (
+                    <div className="rounded-xl bg-[#f8f5f1] p-4">
+                      <dt className="text-sm text-wanas-muted">نوع المكان</dt>
+                      <dd className="mt-1 font-bold">{locationLabels[event.locationType] || event.locationType}</dd>
+                    </div>
+                  )}
+                  {event.locationDetails && (
+                    <div className="rounded-xl bg-[#f8f5f1] p-4">
+                      <dt className="text-sm text-wanas-muted">الموقع</dt>
+                      <dd className="mt-1 font-bold">{event.locationDetails}</dd>
+                    </div>
+                  )}
+                  {event.group?.title && (
+                    <div className="rounded-xl bg-[#f8f5f1] p-4">
+                      <dt className="text-sm text-wanas-muted">المجموعة المنظمة</dt>
+                      <dd className="mt-1 font-bold">{event.group.title}</dd>
+                    </div>
+                  )}
+                  {event.host?.name && (
+                    <div className="rounded-xl bg-[#f8f5f1] p-4">
+                      <dt className="text-sm text-wanas-muted">{event.group?.title ? 'الميسّر' : 'المضيف'}</dt>
+                      <dd className="mt-1 font-bold">{event.host.name}</dd>
+                    </div>
+                  )}
+                  {event.capacity != null && (
+                    <div className="rounded-xl bg-[#f8f5f1] p-4">
+                      <dt className="text-sm text-wanas-muted">المقاعد</dt>
+                      <dd className="mt-1 font-bold">{event.attendees_count ?? 0} من {event.capacity}</dd>
+                    </div>
+                  )}
                 </dl>
 
-                <section className="mt-8 rounded-2xl border border-[#E9DCCB] bg-[#FFFEFC] p-4 sm:p-6" aria-labelledby="event-registration-title">
+                <section className="mt-8 rounded-2xl border border-wanas-line bg-[#fffefc] p-4 sm:p-6" aria-labelledby="event-registration-title">
                   <h2 id="event-registration-title" className="text-xl font-bold">التسجيل في الفعالية</h2>
                   {isAuthenticated && !registrationKnown && (
-                    <div className="mt-3 rounded-xl bg-[#FFF5E8] p-4 leading-7 text-[#8C5A22]" role="alert">
+                    <div className="mt-3 rounded-xl bg-[#fff5e8] p-4 leading-7 text-[#8c5a22]" role="alert">
                       <p>لم نتمكن من التحقق من حالة تسجيلك، لذلك لن نرسل طلب تسجيل مكرر.</p>
                       <button className="mt-2 font-bold underline" type="button" onClick={() => setRetryCount((count) => count + 1)}>إعادة التحقق</button>
                     </div>
                   )}
                   {isRegistered ? (
                     <div className="mt-4">
-                      <p className="rounded-xl bg-[#EEF3ED] p-4 font-semibold leading-7 text-[#49654F]" role="status">أنت مسجل في هذه الفعالية. نتطلع إلى لقائك!</p>
-                      <button className="mt-3 rounded-xl border border-[#B85C52] px-5 py-3 font-bold text-[#8F433C] hover:bg-[#FFF4F1] disabled:cursor-not-allowed disabled:opacity-50" type="button" disabled={unregistrationLoading} onClick={() => { setRegistrationError(''); setConfirmUnregistration(true) }}>
+                      <p className="rounded-xl bg-[#eef3ed] p-4 font-semibold leading-7 text-[#49654f]" role="status">أنت مسجل في هذه الفعالية. نتطلع إلى لقائك!</p>
+                      <button className="mt-3 rounded-xl border border-[#b85c52] px-5 py-3 font-bold text-[#8f433c] hover:bg-[#fff4f1] disabled:cursor-not-allowed disabled:opacity-50" type="button" disabled={unregistrationLoading} onClick={() => { setRegistrationError(''); setConfirmUnregistration(true) }}>
                         إلغاء الانضمام
                       </button>
                     </div>
                   ) : !isAuthenticated ? (
-                    <div>
-                      <p className="mt-3 leading-7 text-[#645D65]">سجّل الدخول للانضمام إلى هذه الفعالية.</p>
-                      <button className="mt-4 rounded-xl bg-[#805F7D] px-5 py-3 font-bold text-white hover:bg-[#49324F]" type="button" onClick={registerForEvent}>سجّل الدخول للتسجيل</button>
-                    </div>
+                    <>
+                    <p className="mt-3 leading-7 text-wanas-muted">سجّل الدخول للمتابعة إلى التسجيل في هذه الفعالية.</p>
+                      <button className="mt-4 rounded-xl bg-wanas-plum px-5 py-3 font-bold text-white transition hover:bg-wanas-plum-deep" type="button" onClick={handleRegistrationClick}>سجّل الدخول للتسجيل</button>
+                    </>
                   ) : registrationKnown ? (
-                    <button className="mt-4 rounded-xl bg-[#805F7D] px-5 py-3 font-bold text-white hover:bg-[#49324F] disabled:cursor-not-allowed disabled:opacity-50" type="button" disabled={registrationLoading} onClick={registerForEvent}>
+                    <button className="mt-4 rounded-xl bg-wanas-plum px-5 py-3 font-bold text-white transition hover:bg-wanas-plum-deep disabled:cursor-not-allowed disabled:opacity-60" type="button" disabled={registrationLoading} onClick={handleRegistrationClick}>
                       {registrationLoading ? 'جارٍ تسجيلك…' : 'سجّل في الفعالية'}
                     </button>
                   ) : null}
-                  {registrationMessage && <p className="mt-4 rounded-xl bg-[#EEF3ED] p-4 leading-7 text-[#49654F]" role="status">{registrationMessage}</p>}
-                  {registrationError && <p className="mt-4 rounded-xl bg-[#FFF4F1] p-4 leading-7 text-[#8F433C]" role="alert">{registrationError}</p>}
+                  {registrationMessage && <p className="mt-4 rounded-xl bg-[#eef3ed] p-4 leading-7 text-[#49654f]" role="status">{registrationMessage}</p>}
+                  {registrationError && <p className="mt-4 rounded-xl bg-[#fff4f1] p-4 leading-7 text-[#8f433c]" role="alert">{registrationError}</p>}
                 </section>
               </div>
             </article>
-          </>
-        )}
+          )}
+        </div>
       </main>
-      <Footer />
       {confirmUnregistration && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#241A28]/55 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !unregistrationLoading) setConfirmUnregistration(false) }}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#241a28]/55 p-4" role="presentation" onMouseDown={(clickEvent) => { if (clickEvent.target === clickEvent.currentTarget && !unregistrationLoading) setConfirmUnregistration(false) }}>
           <section className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl" role="alertdialog" aria-modal="true" aria-labelledby="unregister-event-title" aria-describedby="unregister-event-description">
             <h2 id="unregister-event-title" className="text-xl font-bold">تأكيد إلغاء الانضمام</h2>
-            <p id="unregister-event-description" className="mt-3 leading-7 text-[#645D65]">هل تريد إلغاء تسجيلك في هذه الفعالية؟ سيُلغى تسجيل حسابك فقط.</p>
-            {registrationError && <p className="mt-4 rounded-xl bg-[#FFF4F1] p-3 leading-6 text-[#8F433C]" role="alert">{registrationError}</p>}
+            <p id="unregister-event-description" className="mt-3 leading-7 text-wanas-muted">هل تريد إلغاء تسجيلك في هذه الفعالية؟ سيُلغى تسجيل حسابك فقط.</p>
+            {registrationError && <p className="mt-4 rounded-xl bg-[#fff4f1] p-3 leading-6 text-[#8f433c]" role="alert">{registrationError}</p>}
             <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row">
-              <button className="flex-1 rounded-xl border border-[#D8C9B8] px-4 py-3 font-bold disabled:opacity-60" type="button" disabled={unregistrationLoading} onClick={() => setConfirmUnregistration(false)}>العودة</button>
-              <button className="flex-1 rounded-xl bg-[#8F433C] px-4 py-3 font-bold text-white disabled:opacity-60" type="button" disabled={unregistrationLoading} onClick={unregisterFromEvent}>{unregistrationLoading ? 'جارٍ إلغاء الانضمام…' : 'تأكيد الإلغاء'}</button>
+              <button className="flex-1 rounded-xl border border-wanas-beige px-4 py-3 font-bold disabled:opacity-60" type="button" disabled={unregistrationLoading} onClick={() => setConfirmUnregistration(false)}>العودة</button>
+              <button className="flex-1 rounded-xl bg-[#8f433c] px-4 py-3 font-bold text-white disabled:opacity-60" type="button" disabled={unregistrationLoading} onClick={unregisterFromEvent}>{unregistrationLoading ? 'جارٍ إلغاء الانضمام…' : 'تأكيد الإلغاء'}</button>
             </div>
           </section>
         </div>
       )}
-    </div>
+    </PublicLayout>
   )
 }
+
+export default EventDetailsPage
