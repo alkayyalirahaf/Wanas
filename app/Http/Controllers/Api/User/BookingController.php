@@ -9,11 +9,12 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Models\Payment;
 use App\Services\StripeRefundService;
+use App\Services\ReviewEligibilityService;
 use Illuminate\Support\Facades\Log;
 class BookingController extends Controller
 {
 
-    public function index(Request $request)
+    public function index(Request $request, ReviewEligibilityService $eligibility)
     {
         $validated = $request->validate([
             'per_page' => ['nullable', 'integer', 'min:1', 'max:50'],
@@ -25,10 +26,17 @@ class BookingController extends Controller
                 'specialist.user:id,name,profileImageUrl',
                 'slot:id,startTime,endTime',
                 'payments:id,bookingId,amount,status',
+                'review:id,bookingId',
             ])
             ->latest()
             ->paginate($validated['per_page'] ?? 10)
             ->appends($request->query());
+
+        $bookings->getCollection()->each(function (Booking $booking) use ($eligibility, $request): void {
+            $booking->setAttribute('reviewEligibility', $eligibility->bookingEligibility($request->user(), $booking));
+            // The relation is loaded only for the eligibility decision.
+            $booking->unsetRelation('review');
+        });
 
         return response()->json([
             'status' => 'success',

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Specialist;
 use App\Models\SpecialistSlot;
 use App\Support\ArabicSearch;
+use App\Services\ReviewEligibilityService;
 use Illuminate\Http\Request;
 
 class SpecialistController extends Controller
@@ -75,11 +76,16 @@ class SpecialistController extends Controller
 
 
     // Display one specialist's profile.
-    public function show($id)
+    public function show(Request $request, $id, ReviewEligibilityService $eligibility)
     {
         $specialist = $this->activeSpecialists()
             ->with('user:id,name,profileImageUrl')
             ->findOrFail($id);
+
+        $specialist->setAttribute('reviewEligibility', $eligibility->specialistEligibility(
+            $request->user('sanctum'),
+            $specialist
+        ));
 
         return response()->json($specialist);
     }

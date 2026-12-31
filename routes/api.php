@@ -31,6 +31,11 @@ use App\Http\Controllers\Api\User\EventController;
 use App\Http\Controllers\Api\Facilitator\EventController as FacilitatorEventController;
 use App\Http\Controllers\Api\User\AIAssistantController;
 use App\Http\Controllers\Api\User\SpecialistController;
+use App\Http\Controllers\Api\User\ReviewController;
+use App\Http\Controllers\Api\Specialist\SpecialistReviewController;
+use App\Http\Controllers\Api\Facilitator\GroupReviewController;
+use App\Http\Controllers\Api\Admin\ReviewManagementController;
+use App\Http\Middleware\EnsureAccountNotBlocked;
 
 //admin
 Route::post('/admin/login', [AdminAuthController::class, 'login']);
@@ -93,6 +98,11 @@ Route::middleware(['auth:sanctum', 'admin'])->group(function () {
     // Payment Management
     Route::get('/admin/payments', [PaymentManagementController::class, 'index']);
     Route::get('/admin/payments/{payment}', [PaymentManagementController::class, 'show']);
+
+    // Review moderation
+    Route::get('/admin/reviews', [ReviewManagementController::class, 'index']);
+    Route::patch('/admin/reviews/{review}/hide', [ReviewManagementController::class, 'hide']);
+    Route::patch('/admin/reviews/{review}/restore', [ReviewManagementController::class, 'restore']);
 });
 
 
@@ -111,6 +121,10 @@ Route::get('/events/{id}', [EventController::class, 'show']);
 Route::get('/groups', [GroupController::class, 'index']);
 Route::get('/groups/{id}', [GroupController::class, 'show']);
 Route::get('/groups/{id}/events', [GroupController::class, 'events']);
+
+// Public review listings for specialists and both public/private groups.
+Route::get('/specialists/{specialist}/reviews', [SpecialistReviewController::class, 'publicIndex']);
+Route::get('/groups/{group}/reviews', [GroupReviewController::class, 'publicIndex']);
 
 
 // Specialist
@@ -146,6 +160,8 @@ Route::middleware(['auth:sanctum', 'specialist'])->group(function () {
     // Specialist earnings are calculated from successful payments on their own bookings.
     Route::get('/specialist/earnings/summary', [SpecialistEarningsController::class, 'summary']);
     Route::get('/specialist/earnings', [SpecialistEarningsController::class, 'index']);
+
+    Route::get('/specialist/reviews', [SpecialistReviewController::class, 'index']);
 });
 
 
@@ -171,6 +187,15 @@ Route::middleware('auth:sanctum')->group(function () {
         ->middleware('member');
     Route::post('/bookings', [UserBookingController::class, 'store']);
     Route::post('/bookings/{booking}/cancel', [UserBookingController::class, 'cancel']);
+
+    // Reviews: eligibility and ownership are enforced by the controller/service.
+    Route::get('/my-reviews', [ReviewController::class, 'index']);
+    Route::middleware(EnsureAccountNotBlocked::class)->group(function () {
+        Route::post('/bookings/{booking}/review', [ReviewController::class, 'storeSpecialist']);
+        Route::post('/groups/{group}/reviews', [ReviewController::class, 'storeGroup']);
+        Route::patch('/reviews/{review}', [ReviewController::class, 'update']);
+        Route::delete('/reviews/{review}', [ReviewController::class, 'destroy']);
+    });
 
 
 
@@ -240,6 +265,8 @@ Route::middleware(['auth:sanctum', 'facilitator'])
         Route::patch('/groups/{id}', [FacilitatorGroupController::class, 'update']);
         Route::patch('/groups/{id}/archive', [FacilitatorGroupController::class, 'archive']);
         Route::patch('/groups/{id}/restore', [FacilitatorGroupController::class, 'restore']);
+
+        Route::get('/groups/{group}/reviews', [GroupReviewController::class, 'index']);
 
         // events
         Route::get('/events', [FacilitatorEventController::class, 'index']);

@@ -20,7 +20,7 @@ class BookingFactory extends Factory
             'amount' => fake()->randomFloat(2, 30, 180),
             'platformCommission' => fn (array $attributes) => round($attributes['amount'] * 0.15, 2),
             'providerAmount' => fn (array $attributes) => round($attributes['amount'] * 0.85, 2),
-            'status' => 'Pending',
+            'status' => 'Confirmed',
         ];
     }
 
@@ -61,7 +61,8 @@ class BookingFactory extends Factory
     {
         return $this->state(fn () => [
             'slotId' => SpecialistSlot::factory()->available(),
-            'status' => 'Refunded',
+            // Refund is a payment status; the booking itself is canceled.
+            'status' => 'Canceled',
         ]);
     }
 }

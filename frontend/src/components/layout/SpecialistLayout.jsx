@@ -8,6 +8,7 @@ const navigationLinks = [
   { label: 'المواعيد المتاحة', to: '/specialist/availability', icon: 'clock' },
   { label: 'الحجوزات', to: '/specialist/bookings', icon: 'calendar' },
   { label: 'الفعاليات', to: '/specialist/events', icon: 'calendar' },
+  { label: 'التقييمات', to: '/specialist/reviews', icon: 'reviews' },
   { label: 'معلومات الحساب', to: '/specialist/profile', icon: 'profile' },
 ]
 

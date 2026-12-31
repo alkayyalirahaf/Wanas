@@ -23,4 +23,9 @@ class Specialist extends Model
     {
         return $this->hasMany(Booking::class, 'specialistId');
     }
+
+    public function reviews()
+    {
+        return $this->morphMany(Review::class, 'reviewable');
+    }
 }

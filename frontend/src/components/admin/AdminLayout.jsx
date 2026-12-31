@@ -12,6 +12,7 @@ const links = [
   ['/admin/events', 'الفعاليات', '◷'],
   ['/admin/payments', 'المدفوعات', '◇'],
   ['/admin/reports', 'البلاغات', '⚑'],
+  ['/admin/reviews', 'إدارة التقييمات', '★'],
   ['/admin/profile', 'الملف الشخصي', '♙'],
 ]
 

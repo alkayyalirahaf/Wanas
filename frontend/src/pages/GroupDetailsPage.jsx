@@ -3,6 +3,9 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 import PublicLayout from '../components/layout/PublicLayout.jsx'
 import JoinEventDialog from '../components/events/JoinEventDialog.jsx'
+import ReviewCard from '../components/reviews/ReviewCard.jsx'
+import ReviewForm from '../components/reviews/ReviewForm.jsx'
+import ReviewList from '../components/reviews/ReviewList.jsx'
 import api from '../services/axios.js'
 
 const topics = {
@@ -18,12 +21,183 @@ const locations = {
   outdoor: 'مكان خارجي',
 }
 
+const groupReviewReasons = {
+  'Sign in to submit a review.': 'سجّل الدخول لإضافة تقييم.',
+  'You cannot review your own group.': 'لا يمكنك تقييم مجموعتك الخاصة.',
+  'You must be an active member to review this group.': 'يمكن لأعضاء المجموعة الحاليين فقط إضافة تقييم.',
+  'You already have a review for this group.': 'سبق أن قيّمت هذه المجموعة.',
+}
+
+function GroupReviewsSection({ groupId, isAuthenticated, userId, authInitialized, membershipStatus, membershipRevision, returnPath }) {
+  const [revision, setRevision] = useState(0)
+  const [publicRevision, setPublicRevision] = useState(0)
+  const [result, setResult] = useState(null)
+  const [formMode, setFormMode] = useState(null)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [actionError, setActionError] = useState('')
+  const [actionMessage, setActionMessage] = useState('')
+  const canLoadOwnReview = authInitialized && isAuthenticated && userId != null
+  const requestKey = JSON.stringify([groupId, userId, membershipStatus, membershipRevision, revision])
+  const current = result?.key === requestKey ? result : null
+  const ownReview = current?.ownReview
+  const eligibility = current?.eligibility
+  const loading = canLoadOwnReview && current === null
+
+  useEffect(() => {
+    if (!canLoadOwnReview) return
+    let isCurrent = true
+
+    async function loadOwnReview() {
+      try {
+        // Authorization comes from the detail API, not from client membership rules.
+        const detail = await api.get(`/groups/${groupId}`)
+        if (!isCurrent) return
+        const reviewEligibility = detail.data?.data?.reviewEligibility
+        if (!reviewEligibility) throw new Error('Review eligibility unavailable')
+
+        let review = null
+        if (reviewEligibility.hasReviewed) {
+          // Public group cards intentionally lack reviewer IDs. Use the
+          // authenticated author's list instead of guessing ownership.
+          let page = 1
+          let lastPage = 1
+          do {
+            const response = await api.get('/my-reviews', { params: { page, per_page: 50 } })
+            if (!isCurrent) return
+            const paginator = response.data?.data
+            const rows = Array.isArray(paginator?.data) ? paginator.data : []
+            review = rows.find((item) => item.reviewable_type === 'group' && String(item.reviewable_id) === String(groupId)) || null
+            lastPage = Math.max(1, Number(paginator?.last_page) || 1)
+            page += 1
+          } while (!review && page <= lastPage)
+
+          if (!review) throw new Error('Current review unavailable')
+        }
+
+        if (isCurrent) setResult({ key: requestKey, eligibility: reviewEligibility, ownReview: review })
+      } catch {
+        if (isCurrent) setResult({ key: requestKey, error: true })
+      }
+    }
+
+    loadOwnReview()
+    return () => { isCurrent = false }
+  }, [canLoadOwnReview, groupId, requestKey])
+
+  function refreshReviews() {
+    setRevision((value) => value + 1)
+    setPublicRevision((value) => value + 1)
+  }
+
+  async function saveReview(values) {
+    setActionError('')
+    setActionMessage('')
+    if (formMode === 'edit' && ownReview) {
+      await api.patch(`/reviews/${ownReview.id}`, values)
+      setActionMessage('تم تعديل تقييمك بنجاح.')
+    } else if (formMode === 'create' && eligibility?.canReview === true) {
+      await api.post(`/groups/${groupId}/reviews`, values)
+      setActionMessage('تم نشر تقييمك بنجاح.')
+    } else {
+      throw new Error('Review action unavailable')
+    }
+
+    setFormMode(null)
+    refreshReviews()
+  }
+
+  async function deleteReview() {
+    if (!ownReview || deleting) return
+    setDeleting(true)
+    setActionError('')
+    setActionMessage('')
+    try {
+      await api.delete(`/reviews/${ownReview.id}`)
+      setConfirmDelete(false)
+      setFormMode(null)
+      setActionMessage('تم حذف تقييمك بنجاح.')
+      refreshReviews()
+    } catch {
+      setActionError('تعذر حذف التقييم. حاول مرة أخرى.')
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  function openForm(mode) {
+    setActionMessage('')
+    setActionError('')
+    setConfirmDelete(false)
+    setFormMode(mode)
+  }
+
+  return (
+    <ReviewList endpoint={`/groups/${groupId}/reviews`} title="تقييمات المجموعة" showReviewer refreshKey={publicRevision}>
+      {authInitialized && !isAuthenticated && (
+        <p className="rounded-xl bg-wanas-cream p-4 leading-7 text-wanas-muted">
+          <Link to="/login" state={{ from: { pathname: returnPath } }} className="font-bold text-wanas-plum underline">سجّل الدخول</Link> لإضافة تقييم أو إدارة تقييمك.
+        </p>
+      )}
+      {loading && <p className="text-sm text-wanas-muted" role="status">جارٍ التحقق من حالة تقييمك...</p>}
+      {canLoadOwnReview && current?.error && (
+        <div className="rounded-xl bg-[#fff4f1] p-4 text-[#8f433c]" role="alert">
+          <p>تعذر تحميل حالة تقييمك.</p>
+          <button className="mt-2 font-bold underline" type="button" onClick={() => setRevision((value) => value + 1)}>إعادة المحاولة</button>
+        </div>
+      )}
+      {actionMessage && <p className="mb-3 rounded-xl bg-[#eef3ed] p-3 font-semibold text-[#49654f]" role="status">{actionMessage}</p>}
+      {actionError && <p className="mb-3 rounded-xl bg-[#fff4f1] p-3 text-[#8f433c]" role="alert">{actionError}</p>}
+
+      {canLoadOwnReview && !loading && !current?.error && eligibility && (
+        <>
+          {ownReview && (
+            <div className="space-y-3 rounded-2xl border border-wanas-line bg-wanas-cream p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-lg font-bold">تقييمك</h3>
+                {ownReview.isHidden && <span className="rounded-full bg-[#fff4f1] px-3 py-1 text-sm font-semibold text-[#8f433c]">مخفي من الإدارة</span>}
+              </div>
+              <ReviewCard review={ownReview} />
+              {formMode === 'edit' ? (
+                <ReviewForm key={ownReview.id} review={ownReview} onSubmit={saveReview} onCancel={() => setFormMode(null)} />
+              ) : (
+                <div className="flex flex-wrap gap-3">
+                  <button className="rounded-xl border border-wanas-line bg-white px-4 py-2 font-semibold" type="button" onClick={() => openForm('edit')} disabled={deleting}>تعديل التقييم</button>
+                  <button className="rounded-xl border border-[#e6b9b2] bg-white px-4 py-2 font-semibold text-[#8f433c]" type="button" onClick={() => { setConfirmDelete(true); setActionError('') }} disabled={deleting}>حذف التقييم</button>
+                </div>
+              )}
+              {confirmDelete && (
+                <div className="rounded-xl border border-[#e6b9b2] bg-white p-4">
+                  <p className="font-semibold">هل أنت متأكد من حذف تقييمك؟</p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button className="rounded-xl bg-[#8f433c] px-4 py-2 font-semibold text-white disabled:opacity-60" type="button" onClick={deleteReview} disabled={deleting}>{deleting ? 'جارٍ الحذف...' : 'تأكيد الحذف'}</button>
+                    <button className="rounded-xl border border-wanas-line px-4 py-2 font-semibold disabled:opacity-60" type="button" onClick={() => setConfirmDelete(false)} disabled={deleting}>إلغاء</button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+          {!ownReview && eligibility.canReview === true && (
+            formMode === 'create'
+              ? <ReviewForm onSubmit={saveReview} onCancel={() => setFormMode(null)} />
+              : <button className="rounded-xl bg-wanas-plum px-5 py-3 font-semibold text-white hover:bg-wanas-plum-deep" type="button" onClick={() => openForm('create')}>أضف تقييمك</button>
+          )}
+          {!ownReview && eligibility.canReview !== true && eligibility.reason && (
+            <p className="rounded-xl bg-wanas-cream p-4 leading-7 text-wanas-muted">{groupReviewReasons[eligibility.reason] || eligibility.reason}</p>
+          )}
+        </>
+      )}
+    </ReviewList>
+  )
+}
+
 function GroupDetailsPage() {
   const { id } = useParams()
   const location = useLocation()
   const navigate = useNavigate()
   const user = useSelector((state) => state.auth.user)
   const isAuthenticated = useSelector((state) => state.auth.isAuthenticated)
+  const authInitialized = useSelector((state) => state.auth.initialized)
   const [group, setGroup] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
@@ -32,6 +206,7 @@ function GroupDetailsPage() {
   const [eventsLoading, setEventsLoading] = useState(false)
   const [eventsError, setEventsError] = useState(false)
   const [membership, setMembership] = useState(null)
+  const [reviewMembershipRevision, setReviewMembershipRevision] = useState(0)
   const [membershipLoading, setMembershipLoading] = useState(false)
   const [membershipError, setMembershipError] = useState(false)
   const [showJoinForm, setShowJoinForm] = useState(false)
@@ -60,6 +235,7 @@ function GroupDetailsPage() {
       await api.patch(`/groups/${group.id}/leave`)
       leaveDialog.current?.close()
       setMembership({ status: 'Left' })
+      setReviewMembershipRevision((value) => value + 1)
       setJoinMessage('غادرت المجموعة بنجاح.')
     } catch (requestError) {
       setLeaveError(requestError.response?.data?.message || 'تعذر مغادرة المجموعة حالياً.')
@@ -158,6 +334,7 @@ function GroupDetailsPage() {
       })
       setJoinMessage(response.data?.message || 'تم إرسال طلبك بنجاح.')
       setShowJoinForm(false)
+      setReviewMembershipRevision((value) => value + 1)
       await fetchMembership()
     } catch (requestError) {
       if (requestError.response?.status === 422) {
@@ -389,6 +566,19 @@ function GroupDetailsPage() {
                   </>
                 )}
               </section>
+
+              <div className="mt-6">
+                <GroupReviewsSection
+                  key={`${group.id}:${isAuthenticated ? user?.id : 'guest'}`}
+                  groupId={group.id}
+                  isAuthenticated={isAuthenticated}
+                  userId={user?.id}
+                  authInitialized={authInitialized}
+                  membershipStatus={membership?.status}
+                  membershipRevision={reviewMembershipRevision}
+                  returnPath={location.pathname}
+                />
+              </div>
 
               <section className="mt-6 rounded-3xl border border-wanas-line bg-white p-5 sm:p-8" aria-labelledby="group-events-heading">
                 <p className="font-semibold text-wanas-coral">لقاءات ومساحات مشتركة</p>

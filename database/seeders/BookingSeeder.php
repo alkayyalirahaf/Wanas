@@ -9,18 +9,24 @@ use App\Models\Specialist;
 use App\Models\SpecialistSlot;
 use App\Models\User;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 class BookingSeeder extends Seeder
 {
     public function run(): void
     {
+        DB::transaction(fn () => $this->seedFixtures());
+    }
+
+    private function seedFixtures(): void
+    {
         $specialistUser = User::query()->where('email', UserSeeder::SPECIALISTS[1])->where('role', 'specialist')->where('status', 'Active')->firstOrFail();
         $specialist = Specialist::query()->where('userId', $specialistUser->id)->where('status', 'active')->firstOrFail();
         $slots = $this->fixtureSlots($specialist);
 
         $cases = [
-            ['slot' => 0, 'member' => 0, 'status' => 'Refunded', 'amount' => 90.00, 'payment' => 'refunded'],
+            ['slot' => 0, 'member' => 0, 'status' => 'Canceled', 'amount' => 90.00, 'payment' => 'refunded'],
             ['slot' => 1, 'member' => 1, 'status' => 'Completed', 'amount' => 75.00, 'payment' => 'succeeded'],
             ['slot' => 2, 'member' => 2, 'status' => 'Canceled', 'amount' => 60.00, 'payment' => 'failed'],
             ['slot' => 3, 'member' => 3, 'status' => 'Confirmed', 'amount' => 80.00, 'payment' => 'succeeded'],
@@ -84,15 +90,16 @@ class BookingSeeder extends Seeder
                 ],
             );
 
-            if ($booking->status === 'Completed') {
-                $review = Review::withTrashed()->firstOrNew(['bookingId' => $booking->id]);
-                $review->fill([
+            // Preserve any existing review history, including author deletions
+            // and moderator hides. Re-seeding never overwrites or restores it.
+            if ($booking->status === 'Completed' && $case['payment'] === 'succeeded'
+                && !Review::withTrashed()->where('bookingId', $booking->id)->exists()) {
+                $specialist->reviews()->create([
+                    'bookingId' => $booking->id,
+                    'userId' => $booking->userId,
                     'rating' => 5,
                     'comment' => 'شعرت بالإنصات والاحترام، وكانت الجلسة مفيدة في فهم خيارات الدعم المتاحة.',
-                ])->save();
-                if ($review->trashed()) {
-                    $review->restore();
-                }
+                ]);
             }
         }
     }
@@ -101,18 +108,31 @@ class BookingSeeder extends Seeder
     private function fixtureSlots(Specialist $specialist): array
     {
         $definitions = [
-            13,
-            11,
-            10,
-            12,
-            14,
+            [13, -3],
+            [11, -2],
+            [10, -1],
+            [12, 1],
+            [14, 2],
         ];
         $slots = [];
-        foreach ($definitions as $hour) {
-            $slot = SpecialistSlot::query()
+        foreach ($definitions as [$hour, $dayOffset]) {
+            $matching = SpecialistSlot::withTrashed()
                 ->where('specialistId', $specialist->id)
                 ->whereTime('startTime', sprintf('%02d:00:00', $hour))
-                ->firstOrFail();
+                ->get();
+
+            if ($matching->count() > 1 || $matching->first()?->trashed()) {
+                throw new RuntimeException("Demo slot at hour {$hour} is ambiguous or deleted; refusing to alter it.");
+            }
+
+            // The default seeder creates accounts and profiles, not these
+            // legacy booking fixture slots. Provision missing slots on a fresh DB.
+            $start = now()->startOfDay()->addDays($dayOffset)->setTime($hour, 0);
+            $slot = $matching->first() ?? $specialist->slots()->create([
+                'startTime' => $start,
+                'endTime' => $start->copy()->addHour(),
+                'isBooked' => false,
+            ]);
             // Slot state is reconciled with the final demo booking status below.
             $slots[] = $slot;
         }

@@ -32,4 +32,10 @@ class Booking extends Model
     {
         return $this->hasOne(Review::class, 'bookingId');
     }
+
+    // Include past soft-deleted reviews separately from the current review.
+    public function reviewHistory()
+    {
+        return $this->hasMany(Review::class, 'bookingId')->withTrashed();
+    }
 }

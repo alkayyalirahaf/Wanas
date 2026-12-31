@@ -9,6 +9,7 @@ use App\Models\Membership;
 use App\Models\Event;
 use App\Support\ArabicSearch;
 use App\Support\GroupTopics;
+use App\Services\ReviewEligibilityService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\DB;
@@ -73,7 +74,7 @@ class GroupController extends Controller
         return response()->json($groups);
     }
 
-    public function show(Request $request, $id): JsonResponse
+    public function show(Request $request, $id, ReviewEligibilityService $eligibility): JsonResponse
     {
         $group = Group::query()
             ->where('status', 'Active')
@@ -91,6 +92,8 @@ class GroupController extends Controller
                 'message' => 'Group not found.',
             ], 404);
         }
+
+        $group->setAttribute('reviewEligibility', $eligibility->groupEligibility($request->user('sanctum'), $group));
 
         return response()->json([
             'status' => 'success',

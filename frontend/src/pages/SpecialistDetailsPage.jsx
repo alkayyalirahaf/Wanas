@@ -4,6 +4,7 @@ import { loadStripe } from '@stripe/stripe-js'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 import PublicLayout from '../components/layout/PublicLayout.jsx'
+import ReviewList from '../components/reviews/ReviewList.jsx'
 import api from '../services/axios.js'
 
 const stripePublishableKey = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY
@@ -631,6 +632,7 @@ function SpecialistDetailsPage() {
                 </dl>
               </article>
               <AvailableSlots key={id} id={id} />
+              <ReviewList key={`reviews-${id}`} endpoint={`/specialists/${id}/reviews`} title="تقييمات الأخصائي" />
             </div>
           )}
         </div>

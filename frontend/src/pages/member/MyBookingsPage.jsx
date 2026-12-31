@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import PublicLayout from '../../components/layout/PublicLayout.jsx'
+import BookingReviewActions from '../../components/reviews/BookingReviewActions.jsx'
 import api from '../../services/axios.js'
 
 const bookingStatusLabels = {
@@ -48,6 +49,9 @@ function formatPrice(value) {
 
 function MyBookingsPage() {
   const [bookings, setBookings] = useState([])
+  const [ownReviews, setOwnReviews] = useState({})
+  const [reviewsLoading, setReviewsLoading] = useState(false)
+  const [reviewsError, setReviewsError] = useState(false)
   const [page, setPage] = useState(1)
   const [lastPage, setLastPage] = useState(1)
   const [total, setTotal] = useState(0)
@@ -76,19 +80,62 @@ function MyBookingsPage() {
     async function loadBookings() {
       setLoading(true)
       setError('')
+      setOwnReviews({})
+      setReviewsLoading(false)
+      setReviewsError(false)
 
       try {
         const response = await api.get('/my-bookings', { params: { page } })
         if (!isCurrent) return
 
         const pagination = response.data?.data || {}
-        setBookings(Array.isArray(pagination.data) ? pagination.data : [])
+        const rows = Array.isArray(pagination.data) ? pagination.data : []
+        setBookings(rows)
         setLastPage(pagination.last_page || 1)
         setTotal(pagination.total || 0)
+
+        const reviewedBookingIds = new Set(rows
+          .filter((booking) => booking.reviewEligibility?.hasReviewed === true)
+          .map((booking) => String(booking.id)))
+
+        if (reviewedBookingIds.size > 0) {
+          setReviewsLoading(true)
+          setLoading(false)
+
+          // Only fetch the authenticated author's reviews, and match them to
+          // the currently displayed bookings. Do not infer ownership from
+          // public anonymous specialist reviews.
+          try {
+            const matched = {}
+            let reviewPage = 1
+            let reviewLastPage = 1
+            do {
+              const response = await api.get('/my-reviews', { params: { page: reviewPage, per_page: 50 } })
+              if (!isCurrent) return
+              const paginator = response.data?.data
+              const reviews = Array.isArray(paginator?.data) ? paginator.data : []
+              for (const review of reviews) {
+                const bookingId = String(review.bookingId)
+                if (review.reviewable_type === 'specialist' && reviewedBookingIds.has(bookingId)) {
+                  matched[bookingId] = review
+                }
+              }
+              reviewLastPage = Math.max(1, Number(paginator?.last_page) || 1)
+              reviewPage += 1
+            } while (Object.keys(matched).length < reviewedBookingIds.size && reviewPage <= reviewLastPage)
+
+            if (isCurrent) setOwnReviews(matched)
+          } catch {
+            if (isCurrent) setReviewsError(true)
+          }
+        }
       } catch (requestError) {
         if (isCurrent) setError(requestError.response?.data?.message || 'تعذر تحميل حجوزاتك حالياً.')
       } finally {
-        if (isCurrent) setLoading(false)
+        if (isCurrent) {
+          setLoading(false)
+          setReviewsLoading(false)
+        }
       }
     }
 
@@ -193,6 +240,17 @@ function MyBookingsPage() {
 
                       {canCancel && <button className="mt-5 rounded-xl border border-[#B85C52] px-4 py-2.5 font-bold text-[#8F433C] hover:bg-[#FFF4F1]" type="button" onClick={() => { setCancelError(''); setBookingToCancel(booking) }}>إلغاء الموعد</button>}
                       {booking.status === 'Confirmed' && !canCancel && <p className="mt-5 rounded-xl bg-[#FFF5E8] p-3 text-sm leading-6 text-[#8C5A22]" role="status">{!hasValidStart ? 'تعذر التحقق من وقت الموعد، لذلك لا يمكن عرض خيار الإلغاء.' : currentTime === null ? 'جارٍ التحقق من إمكانية إلغاء الموعد…' : 'لا يمكن إلغاء الموعد خلال آخر 24 ساعة من موعد الجلسة.'}</p>}
+                      <BookingReviewActions
+                        booking={booking}
+                        ownReview={ownReviews[String(booking.id)]}
+                        reviewsLoading={reviewsLoading}
+                        reviewsError={reviewsError}
+                        onRefresh={() => setRetryCount((count) => count + 1)}
+                        onSuccess={(message) => {
+                          setSuccessMessage(message)
+                          setRetryCount((count) => count + 1)
+                        }}
+                      />
                     </article>
                   )
                 })}

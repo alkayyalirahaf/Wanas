@@ -44,6 +44,11 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
 
+    public function isBlocked(): bool
+    {
+        return $this->status === 'Blocked';
+    }
+
     public function verificationDocuments()
     {
         return $this->hasMany(VerificationDocument::class, 'userId');
@@ -98,5 +103,10 @@ class User extends Authenticatable implements MustVerifyEmail
     public function blockedByAdmin()
     {
         return $this->belongsTo(User::class, 'blockedBy')->withTrashed();
+    }
+
+    public function reviews()
+    {
+        return $this->hasMany(Review::class, 'userId');
     }
 }

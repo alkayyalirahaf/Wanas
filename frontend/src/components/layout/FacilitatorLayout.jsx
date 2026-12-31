@@ -20,6 +20,7 @@ function FacilitatorLayout({ children }) {
   const navigationLinks = [
     { label: 'لوحة التحكم', to: '/facilitator/dashboard', icon: 'dashboard' },
     { label: 'قروباتي', to: '/facilitator/groups', icon: 'groups' },
+    { label: 'تقييمات المجموعات', to: '/facilitator/reviews', icon: 'reviews' },
     { label: 'طلبات الانضمام', to: '/facilitator/requests', icon: 'requests' },
     { label: 'فعالياتي', to: '/facilitator/events', icon: 'calendar' },
     { label: 'معلومات الحساب', to: '/account/profile', icon: 'profile' },

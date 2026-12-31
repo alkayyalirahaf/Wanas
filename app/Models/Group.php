@@ -35,4 +35,9 @@ class Group extends Model
     {
         return $this->belongsTo(User::class, 'deletedBy')->withTrashed();
     }
+
+    public function reviews()
+    {
+        return $this->morphMany(Review::class, 'reviewable');
+    }
 }
