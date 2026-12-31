@@ -1,6 +1,7 @@
 import { useDispatch, useSelector } from 'react-redux'
 import { useNavigate } from 'react-router-dom'
 import { logoutUser } from '../../features/auth/authSlice'
+import NotificationBell from '../notifications/NotificationBell.jsx'
 
 function DashboardLayout({ children }) {
   const dispatch = useDispatch()
@@ -22,6 +23,8 @@ function DashboardLayout({ children }) {
   return (
     <div dir="rtl" className="min-h-screen bg-wanas-cream text-wanas-ink">
       <header className="flex flex-col items-end gap-2 border-b border-wanas-line px-4 py-3 sm:px-6">
+        <div className="flex items-center gap-3">
+        <NotificationBell />
         <button
           type="button"
           onClick={handleLogout}
@@ -30,6 +33,7 @@ function DashboardLayout({ children }) {
         >
           {logoutLoading ? 'جاري تسجيل الخروج...' : 'تسجيل الخروج'}
         </button>
+        </div>
 
         {error && (
           <p className="text-sm text-red-600">

@@ -9,6 +9,8 @@ use App\Models\Group;
 use Illuminate\Validation\ValidationException;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\DB;
+use App\Services\NotificationService;
 
 class EventController extends Controller
 {
@@ -51,7 +53,7 @@ class EventController extends Controller
 
 
 
-    public function store(Request $request)
+    public function store(Request $request, NotificationService $notifications)
     {
         $this->normalizeDates($request);
         $validated = $request->validate([
@@ -67,18 +69,26 @@ class EventController extends Controller
             'coverImage' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ]);
 
-        // Check that the group belongs to the authenticated facilitator and is active.
-        Group::where('id', $validated['groupId'])
-            ->where('ownerId', auth()->id())
-            ->where('status', 'Active')
-            ->firstOrFail();
-
-        $path = $this->storeCover($request, $validated);
+        $path = null;
         try {
-            $event = Event::create([
-                ...$validated,
-                'hostId' => auth()->id(),
-            ]);
+            $event = DB::transaction(function () use ($request, $validated, $notifications, &$path) {
+                // The event and notifications must commit together.
+                $group = Group::where('id', $validated['groupId'])
+                    ->where('ownerId', auth()->id())
+                    ->where('status', 'Active')
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                $path = $this->storeCover($request, $validated);
+                $event = Event::create([
+                    ...$validated,
+                    'hostId' => auth()->id(),
+                ])->refresh();
+
+                $notifications->groupEventCreated($event, $group);
+
+                return $event;
+            });
         } catch (\Throwable $exception) {
             if ($path) Storage::disk('public')->delete($path);
             throw $exception;
@@ -111,63 +121,68 @@ class EventController extends Controller
 
 
 
-    public function update(Request $request, $id)
+    public function update(Request $request, $id, NotificationService $notifications)
     {
-        $event = Event::where('hostId', auth()->id())
-            ->whereHas('group', function ($query) {
-                $query->where('ownerId', auth()->id());
-            })
-            ->findOrFail($id);
-
-        $this->normalizeDates($request);
-        $validated = $request->validate([
-            'title' => ['sometimes', 'required', 'string', 'max:200'],
-            'description' => ['sometimes', 'nullable', 'string'],
-            'locationType' => ['sometimes', 'required', 'in:online,indoor,outdoor'],
-            'locationDetails' => ['sometimes', 'required', 'string', 'max:255'],
-            'capacity' => ['sometimes', 'required', 'integer', 'min:1'],
-            'startsAt' => ['sometimes', 'required', 'date', 'after:now'],
-            'endsAt' => ['sometimes', 'required', 'date'],
-            'coverImageUrl' => ['sometimes', 'nullable', 'string', 'max:255'],
-            'coverImage' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
-        ]);
-
-        if (
-            isset($validated['capacity']) &&
-            $validated['capacity'] < $event->attendees()->count()
-        ) {
-            throw ValidationException::withMessages([
-                'capacity' => ['Capacity cannot be less than the current number of attendees.'],
-            ]);
-        }
-
-        // Check that the end date is after the start date.
-        $startsAt = isset($validated['startsAt'])
-            ? Carbon::parse($validated['startsAt'])
-            : $event->startsAt;
-
-        $endsAt = isset($validated['endsAt'])
-            ? Carbon::parse($validated['endsAt'])
-            : $event->endsAt;
-
-        if ($endsAt->lte($startsAt)) {
-            throw ValidationException::withMessages([
-                'endsAt' => ['The end date must be after the start date.'],
-            ]);
-        }
-
-        $path = $this->storeCover($request, $validated);
+        $path = null;
         try {
-            $event->update($validated);
+            return DB::transaction(function () use ($request, $id, $notifications, &$path) {
+                $event = Event::where('hostId', auth()->id())
+                    ->whereHas('group', function ($query) {
+                        $query->where('ownerId', auth()->id());
+                    })
+                    ->lockForUpdate()
+                    ->findOrFail($id);
+
+                $this->normalizeDates($request);
+                $validated = $request->validate([
+                    'title' => ['sometimes', 'required', 'string', 'max:200'],
+                    'description' => ['sometimes', 'nullable', 'string'],
+                    'locationType' => ['sometimes', 'required', 'in:online,indoor,outdoor'],
+                    'locationDetails' => ['sometimes', 'required', 'string', 'max:255'],
+                    'capacity' => ['sometimes', 'required', 'integer', 'min:1'],
+                    'startsAt' => ['sometimes', 'required', 'date', 'after:now'],
+                    'endsAt' => ['sometimes', 'required', 'date'],
+                    'coverImageUrl' => ['sometimes', 'nullable', 'string', 'max:255'],
+                    'coverImage' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+                ]);
+
+                if (
+                    isset($validated['capacity']) &&
+                    $validated['capacity'] < $event->attendees()->count()
+                ) {
+                    throw ValidationException::withMessages([
+                        'capacity' => ['Capacity cannot be less than the current number of attendees.'],
+                    ]);
+                }
+
+                // Check that the end date is after the start date.
+                $startsAt = isset($validated['startsAt'])
+                    ? Carbon::parse($validated['startsAt'])
+                    : $event->startsAt;
+
+                $endsAt = isset($validated['endsAt'])
+                    ? Carbon::parse($validated['endsAt'])
+                    : $event->endsAt;
+
+                if ($endsAt->lte($startsAt)) {
+                    throw ValidationException::withMessages([
+                        'endsAt' => ['The end date must be after the start date.'],
+                    ]);
+                }
+
+                $path = $this->storeCover($request, $validated);
+                $event->update($validated);
+                $notifications->eventUpdated($event);
+
+                return response()->json([
+                    'message' => 'Event updated successfully.',
+                    'event' => $event->load('group:id,title'),
+                ]);
+            });
         } catch (\Throwable $exception) {
             if ($path) Storage::disk('public')->delete($path);
             throw $exception;
         }
-
-        return response()->json([
-            'message' => 'Event updated successfully.',
-            'event' => $event->load('group:id,title'),
-        ]);
     }
 
     // The form uses Jordan local time. Explicit offsets from API clients are respected.
@@ -209,32 +224,30 @@ class EventController extends Controller
 
 
 
-    public function cancel($id)
+    public function cancel($id, NotificationService $notifications)
     {
-        $event = Event::where('hostId', auth()->id())
-            ->whereHas('group', function ($query) {
-                $query->where('ownerId', auth()->id());
-            })
-            ->findOrFail($id);
+        return DB::transaction(function () use ($id, $notifications) {
+            $event = Event::where('hostId', auth()->id())
+                ->whereHas('group', function ($query) {
+                    $query->where('ownerId', auth()->id());
+                })
+                ->lockForUpdate()
+                ->findOrFail($id);
 
-        if ($event->status === 'Canceled') {
+            if ($event->status === 'Canceled') {
+                return response()->json([
+                    'message' => 'This event is already canceled.',
+                ], 409);
+            }
+
+            $event->update([
+                'status' => 'Canceled',
+            ]);
+            $notifications->eventCanceled($event);
+
             return response()->json([
-                'message' => 'This event is already canceled.',
-            ], 409);
-        }
-
-        $event->update([
-            'status' => 'Canceled',
-        ]);
-
-        return response()->json([
-            'message' => 'Event canceled successfully.',
-        ]);
+                'message' => 'Event canceled successfully.',
+            ]);
+        });
     }
-
-
-
-
 }
-
-

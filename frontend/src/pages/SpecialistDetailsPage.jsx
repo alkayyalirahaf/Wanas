@@ -632,7 +632,7 @@ function SpecialistDetailsPage() {
                 </dl>
               </article>
               <AvailableSlots key={id} id={id} />
-              <ReviewList key={`reviews-${id}`} endpoint={`/specialists/${id}/reviews`} title="تقييمات الأخصائي" />
+              <ReviewList key={`reviews-${id}`} endpoint={`/specialists/${id}/reviews`} allowReporting title="تقييمات الأخصائي" />
             </div>
           )}
         </div>

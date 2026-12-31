@@ -25,6 +25,7 @@ class AppServiceProvider extends ServiceProvider
             'event' => \App\Models\Event::class,
             'group' => \App\Models\Group::class,
             'specialist' => \App\Models\Specialist::class,
+            'review' => \App\Models\Review::class,
         ]);
     }
 }

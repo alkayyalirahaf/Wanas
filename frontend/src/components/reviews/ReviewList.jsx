@@ -1,11 +1,12 @@
 import { useEffect, useId, useState } from 'react'
 import api from '../../services/axios.js'
 import ReviewCard from './ReviewCard.jsx'
+import ReportableReviewCards from './ReportableReviewCards.jsx'
 import ReviewPagination from './ReviewPagination.jsx'
 import ReviewStars from './ReviewStars.jsx'
 import { formatReviewNumber, formatReviewRating } from './reviewNumbers.js'
 
-function ReviewList({ endpoint, title = 'التقييمات', showReviewer = false, refreshKey = 0, children }) {
+function ReviewList({ endpoint, title = 'التقييمات', showReviewer = false, refreshKey = 0, allowReporting = false, reportOwnership, children }) {
   const headingId = useId()
   const [page, setPage] = useState(1)
   const [retry, setRetry] = useState(0)
@@ -79,7 +80,9 @@ function ReviewList({ endpoint, title = 'التقييمات', showReviewer = fal
       )}
       {!loading && !current.error && current.reviews.length > 0 && (
         <div className="mt-5 grid gap-3">
-          {current.reviews.map((review) => <ReviewCard key={review.id} review={review} showReviewer={showReviewer} />)}
+          {allowReporting
+            ? <ReportableReviewCards reviews={current.reviews} showReviewer={showReviewer} ownership={reportOwnership} />
+            : current.reviews.map((review) => <ReviewCard key={review.id} review={review} showReviewer={showReviewer} />)}
         </div>
       )}
       {!loading && !current.error && <ReviewPagination page={page} lastPage={current.lastPage} onPageChange={setPage} />}

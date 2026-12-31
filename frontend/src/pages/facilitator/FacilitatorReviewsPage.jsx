@@ -72,7 +72,7 @@ function FacilitatorReviewsPage() {
         )}
       </section>
 
-      {selectedGroup && <ReviewList key={selectedGroup.id} endpoint={`/facilitator/groups/${selectedGroup.id}/reviews`} title="التقييمات الواردة للمجموعة" showReviewer />}
+      {selectedGroup && <ReviewList key={selectedGroup.id} endpoint={`/facilitator/groups/${selectedGroup.id}/reviews`} allowReporting title="التقييمات الواردة للمجموعة" showReviewer />}
     </FacilitatorLayout>
   )
 }

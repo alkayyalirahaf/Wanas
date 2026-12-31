@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api\Facilitator;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Membership;
+use App\Services\NotificationService;
+use Illuminate\Support\Facades\DB;
 class GroupRequestsController extends Controller
 {
     public function joinRequests()
@@ -39,43 +41,49 @@ class GroupRequestsController extends Controller
         return response()->json($request);
     }
 
-    public function approveRequest($id)
+    public function approveRequest($id, NotificationService $notifications)
     {
-        $membership = Membership::where('status', 'Pending')
-            ->whereHas('group', function ($query) {
-                $query->where('ownerId', auth()->id());
-            })
-            ->findOrFail($id);
+        return DB::transaction(function () use ($id, $notifications) {
+            $membership = Membership::where('status', 'Pending')
+                ->whereHas('group', function ($query) {
+                    $query->where('ownerId', auth()->id());
+                })
+                ->lockForUpdate()
+                ->findOrFail($id);
 
-        $membership->update([
-            'status' => 'Active',
-            'joinedAt' => now(),
-        ]);
+            $membership->update([
+                'status' => 'Active',
+                'joinedAt' => now(),
+            ]);
+            $notifications->membershipDecision($membership);
 
-        return response()->json([
-            'message' => 'Membership request approved successfully.',
-            'membership' => $membership,
-        ]);
+            return response()->json([
+                'message' => 'Membership request approved successfully.',
+                'membership' => $membership,
+            ]);
+        });
     }
 
-
-    public function rejectRequest($id)
+    public function rejectRequest($id, NotificationService $notifications)
     {
-        $membership = Membership::where('status', 'Pending')
-            ->whereHas('group', function ($query) {
-                $query->where('ownerId', auth()->id());
-            })
-            ->findOrFail($id);
+        return DB::transaction(function () use ($id, $notifications) {
+            $membership = Membership::where('status', 'Pending')
+                ->whereHas('group', function ($query) {
+                    $query->where('ownerId', auth()->id());
+                })
+                ->lockForUpdate()
+                ->findOrFail($id);
 
-        $membership->update([
-            'status' => 'Rejected',
-            'joinedAt' => null,
-        ]);
+            $membership->update([
+                'status' => 'Rejected',
+                'joinedAt' => null,
+            ]);
+            $notifications->membershipDecision($membership);
 
-        return response()->json([
-            'message' => 'Membership request rejected successfully.',
-            'membership' => $membership,
-        ]);
+            return response()->json([
+                'message' => 'Membership request rejected successfully.',
+                'membership' => $membership,
+            ]);
+        });
     }
-
 }

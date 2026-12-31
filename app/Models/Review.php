@@ -37,6 +37,11 @@ class Review extends Model
         return $this->morphTo();
     }
 
+    public function reports()
+    {
+        return $this->morphMany(Report::class, 'target', 'targetType', 'targetId');
+    }
+
     public function moderatedByAdmin()
     {
         return $this->belongsTo(User::class, 'moderatedBy')->withTrashed();

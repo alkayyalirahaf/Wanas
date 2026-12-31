@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 import PublicLayout from '../components/layout/PublicLayout.jsx'
 import JoinEventDialog from '../components/events/JoinEventDialog.jsx'
+import ReportButton from '../components/reports/ReportButton.jsx'
 import ReviewCard from '../components/reviews/ReviewCard.jsx'
 import ReviewForm from '../components/reviews/ReviewForm.jsx'
 import ReviewList from '../components/reviews/ReviewList.jsx'
@@ -133,7 +134,10 @@ function GroupReviewsSection({ groupId, isAuthenticated, userId, authInitialized
   }
 
   return (
-    <ReviewList endpoint={`/groups/${groupId}/reviews`} title="تقييمات المجموعة" showReviewer refreshKey={publicRevision}>
+    <ReviewList endpoint={`/groups/${groupId}/reviews`} title="تقييمات المجموعة" showReviewer refreshKey={publicRevision} allowReporting reportOwnership={{
+      ready: canLoadOwnReview && !loading && !current?.error && Boolean(eligibility),
+      ownIds: ownReview ? [ownReview.id] : [],
+    }}>
       {authInitialized && !isAuthenticated && (
         <p className="rounded-xl bg-wanas-cream p-4 leading-7 text-wanas-muted">
           <Link to="/login" state={{ from: { pathname: returnPath } }} className="font-bold text-wanas-plum underline">سجّل الدخول</Link> لإضافة تقييم أو إدارة تقييمك.
@@ -227,6 +231,7 @@ function GroupDetailsPage() {
   const isMember = isAuthenticated && user?.role === 'member'
   const canCheckMembership = isMember || (isAuthenticated && user?.role === 'facilitator')
   const isOwner = isAuthenticated && String(group?.ownerId) === String(user?.id)
+  const canReportGroup = authInitialized && isAuthenticated && user?.id != null && user?.status !== 'Blocked' && !isOwner
 
   async function leaveGroup() {
     setLeaveLoading(true)
@@ -473,6 +478,11 @@ function GroupDetailsPage() {
                     {group.description && (
                       <p className="mt-5 whitespace-pre-line text-base leading-8 text-wanas-muted">{group.description}</p>
                     )}
+                    {canReportGroup && (
+                      <div className="mt-3">
+                        <ReportButton targetType="group" targetId={group.id} targetLabel="المجموعة" />
+                      </div>
+                    )}
                   </div>
 
                   <aside className="space-y-4 rounded-2xl bg-[#f8f5f1] p-5">
@@ -498,6 +508,11 @@ function GroupDetailsPage() {
                             )}
                           </div>
                         </div>
+                        {canReportGroup && group.owner.role === 'facilitator' && group.owner.id != null && String(group.owner.id) !== String(user.id) && (
+                          <div className="mt-2">
+                            <ReportButton targetType="user" targetId={group.owner.id} targetLabel="الميسّر" />
+                          </div>
+                        )}
                       </div>
                     )}
                   </aside>

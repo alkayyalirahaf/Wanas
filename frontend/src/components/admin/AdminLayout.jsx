@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import { logoutAdmin } from '../../features/auth/authSlice.js'
+import NotificationBell from '../notifications/NotificationBell.jsx'
 
 const links = [
   ['/admin/dashboard', 'لوحة المعلومات', '◫'],
@@ -18,9 +19,17 @@ const links = [
 
 function AdminLayout({ children }) {
   const [menuOpen, setMenuOpen] = useState(false)
+  const [desktop, setDesktop] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches)
   const dispatch = useDispatch()
   const navigate = useNavigate()
   const { logoutLoading, logoutError } = useSelector((state) => state.auth)
+
+  useEffect(() => {
+    const media = window.matchMedia('(min-width: 1024px)')
+    const update = (event) => setDesktop(event.matches)
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
+  }, [])
 
   async function signOut() {
     try {
@@ -33,13 +42,15 @@ function AdminLayout({ children }) {
 
   return (
     <div dir="rtl" lang="ar" className="min-h-screen bg-wanas-cream text-wanas-ink">
-      <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-wanas-line bg-white px-4 lg:hidden">
+      <header className="sticky top-0 z-40 flex h-16 items-center justify-between border-b border-wanas-line bg-white px-4 lg:hidden">
         <button type="button" className="rounded-lg border border-wanas-line px-3 py-2 text-wanas-plum" onClick={() => setMenuOpen(!menuOpen)} aria-expanded={menuOpen}>القائمة</button>
         <strong className="text-wanas-plum">وَنَس · الإدارة</strong>
+        {!desktop && <NotificationBell />}
       </header>
       <div className="mx-auto flex min-h-screen max-w-[1600px]">
         <aside className={`${menuOpen ? 'block' : 'hidden'} fixed inset-y-16 right-0 z-30 w-64 border-l border-wanas-line bg-white p-4 lg:sticky lg:top-0 lg:block lg:h-screen`}>
           <div className="mb-6 hidden border-b border-wanas-line pb-5 text-xl font-extrabold text-wanas-plum lg:block">وَنَس <span className="text-sm font-medium text-wanas-muted">الإدارة</span></div>
+          {desktop && <div className="mb-3 flex justify-end"><NotificationBell align="right" /></div>}
           <nav className="space-y-1" aria-label="تنقل الإدارة">
             {links.map(([to, label, icon]) => <NavLink key={to} to={to} onClick={() => setMenuOpen(false)} className={({ isActive }) => `flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-semibold ${isActive ? 'bg-[#f4eef3] text-wanas-plum' : 'text-wanas-muted hover:bg-wanas-cream hover:text-wanas-plum'}`}><span aria-hidden="true">{icon}</span>{label}</NavLink>)}
           </nav>

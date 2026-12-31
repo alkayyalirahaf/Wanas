@@ -12,7 +12,7 @@ function formatReviewDate(value) {
   }).format(date)
 }
 
-function ReviewCard({ review, showReviewer = false }) {
+function ReviewCard({ review, showReviewer = false, reportAction = null }) {
   const reviewer = showReviewer ? review.reviewer : null
   const name = reviewer?.name || 'حساب محذوف'
   const image = reviewer?.profileImageUrl
@@ -38,6 +38,7 @@ function ReviewCard({ review, showReviewer = false }) {
       <p className="mt-3 text-sm text-wanas-muted">
         <time dateTime={review.created_at || undefined}>{formatReviewDate(review.created_at)}</time>
       </p>
+      {reportAction && <div className="mt-2 flex flex-wrap justify-end">{reportAction}</div>}
     </article>
   )
 }

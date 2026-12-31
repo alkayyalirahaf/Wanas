@@ -2,6 +2,7 @@ import { useDispatch, useSelector } from 'react-redux'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { logoutUser } from '../../features/auth/authSlice.js'
 import DashboardNavIcon from './DashboardNavIcon.jsx'
+import NotificationBell from '../notifications/NotificationBell.jsx'
 
 function FacilitatorLayout({ children }) {
   const dispatch = useDispatch()
@@ -37,7 +38,8 @@ function FacilitatorLayout({ children }) {
               <p className="text-sm text-wanas-muted">إدارة القروبات وطلبات الانضمام</p>
             </div>
           </div>
-          <div className="flex w-full items-center justify-end rounded-xl bg-wanas-cream p-2 sm:w-auto sm:bg-transparent sm:p-0">
+          <div className="flex w-full items-center justify-end gap-3 rounded-xl bg-wanas-cream p-2 sm:w-auto sm:bg-transparent sm:p-0">
+            <NotificationBell />
             <button
               className="min-h-10 rounded-xl border border-wanas-line bg-white px-4 text-sm font-semibold text-wanas-plum transition hover:border-wanas-coral hover:text-wanas-coral disabled:cursor-not-allowed disabled:opacity-50"
               type="button"

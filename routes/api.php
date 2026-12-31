@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\Admin\AdminDashboardController;
 use App\Http\Controllers\Api\Admin\SpecialistVerificationController;
 use App\Http\Controllers\Api\Admin\FacilitatorApplicationController;
 use App\Http\Controllers\Api\Admin\ReportController;
+use App\Http\Controllers\Api\User\ReportController as UserReportController;
 use App\Http\Controllers\Api\Admin\UserManagementController;
 use App\Http\Controllers\Api\Admin\GroupManagementController;
 use App\Http\Controllers\Api\Admin\EventManagementController;
@@ -32,6 +33,7 @@ use App\Http\Controllers\Api\Facilitator\EventController as FacilitatorEventCont
 use App\Http\Controllers\Api\User\AIAssistantController;
 use App\Http\Controllers\Api\User\SpecialistController;
 use App\Http\Controllers\Api\User\ReviewController;
+use App\Http\Controllers\Api\User\NotificationController;
 use App\Http\Controllers\Api\Specialist\SpecialistReviewController;
 use App\Http\Controllers\Api\Facilitator\GroupReviewController;
 use App\Http\Controllers\Api\Admin\ReviewManagementController;
@@ -169,6 +171,12 @@ Route::middleware(['auth:sanctum', 'specialist'])->group(function () {
 Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('/me', [AuthController::class, 'me']);
+
+    // In-app notifications: all queries are scoped to the authenticated recipient.
+    Route::get('/notifications', [NotificationController::class, 'index']);
+    Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount']);
+    Route::patch('/notifications/read-all', [NotificationController::class, 'readAll']);
+    Route::patch('/notifications/{notification}/read', [NotificationController::class, 'read'])->whereNumber('notification');
     Route::get('/my-facilitator-application', [MemberFacilitatorApplicationController::class, 'showMine']);
 
     Route::post('/facilitator-applications', [MemberFacilitatorApplicationController::class, 'store'])
@@ -191,6 +199,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // Reviews: eligibility and ownership are enforced by the controller/service.
     Route::get('/my-reviews', [ReviewController::class, 'index']);
     Route::middleware(EnsureAccountNotBlocked::class)->group(function () {
+        Route::post('/reports', [UserReportController::class, 'store']);
         Route::post('/bookings/{booking}/review', [ReviewController::class, 'storeSpecialist']);
         Route::post('/groups/{group}/reviews', [ReviewController::class, 'storeGroup']);
         Route::patch('/reviews/{review}', [ReviewController::class, 'update']);

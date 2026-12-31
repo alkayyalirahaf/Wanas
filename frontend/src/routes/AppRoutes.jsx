@@ -11,6 +11,7 @@ import EventDetailsPage from '../pages/EventDetailsPage.jsx'
 import Login from '../pages/Login.jsx'
 import Register from '../pages/Register.jsx'
 import NotFound from '../pages/NotFound.jsx'
+import NotificationsPage from '../pages/NotificationsPage.jsx'
 import MemberDashboard from '../pages/member/MemberDashboard.jsx'
 import SpecialistReviewsPage from '../pages/specialist/SpecialistReviewsPage.jsx'
 import SpecialistDashboard from '../pages/specialist/SpecialistDashboard.jsx'
@@ -116,6 +117,7 @@ function AppRoutes() {
       <Route path="/login" element={<Login />} />
       <Route path="/admin/login" element={<AdminLoginPage />} />
       <Route path="/register" element={<Register />} />
+      <Route path="/notifications" element={<ProtectedPage><NotificationsPage /></ProtectedPage>} />
       <Route path="/account/profile" element={<ProtectedPage><ProfilePage /></ProtectedPage>} />
       <Route path="/account/member/groups" element={<ProtectedPage allowedRoles={['member']}><MyGroupsPage /></ProtectedPage>} />
       <Route path="/account/member/events" element={<ProtectedPage allowedRoles={['member']}><MyEventsPage /></ProtectedPage>} />

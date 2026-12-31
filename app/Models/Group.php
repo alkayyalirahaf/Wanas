@@ -36,6 +36,11 @@ class Group extends Model
         return $this->belongsTo(User::class, 'deletedBy')->withTrashed();
     }
 
+    public function reports()
+    {
+        return $this->morphMany(Report::class, 'target', 'targetType', 'targetId');
+    }
+
     public function reviews()
     {
         return $this->morphMany(Review::class, 'reviewable');

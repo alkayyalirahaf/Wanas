@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import { logoutUser } from '../../features/auth/authSlice.js'
+import NotificationBell from '../notifications/NotificationBell.jsx'
 
 const links = [
   { label: 'الرئيسية', to: '/' },
@@ -157,6 +158,7 @@ function Navbar() {
             </Link>
           )}
         </nav>
+        {isAuthenticated && <NotificationBell />}
       </div>
     </header>
   )

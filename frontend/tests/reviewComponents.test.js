@@ -6,6 +6,8 @@ import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { Provider } from 'react-redux'
+import { configureStore } from '@reduxjs/toolkit'
 import { createServer } from 'vite'
 import react from '@vitejs/plugin-react'
 import { formatReviewNumber, formatReviewRating } from '../src/components/reviews/reviewNumbers.js'
@@ -20,6 +22,10 @@ let List
 let BookingActions
 let AdminCard
 let Pagination
+let ReportDialog
+let ReportButton
+let ReportableCards
+let AdminReportDetails
 
 before(async () => {
   tempRoot = await realpath(tmpdir())
@@ -42,6 +48,10 @@ before(async () => {
   BookingActions = await load('BookingReviewActions')
   AdminCard = await load('AdminReviewCard')
   Pagination = await load('ReviewPagination')
+  ReportableCards = await load('ReportableReviewCards')
+  ReportDialog = (await server.ssrLoadModule('/src/components/reports/ReportDialog.jsx')).default
+  ReportButton = (await server.ssrLoadModule('/src/components/reports/ReportButton.jsx')).default
+  AdminReportDetails = (await server.ssrLoadModule('/src/components/admin/AdminReportDetails.jsx')).default
 })
 
 after(async () => {
@@ -185,4 +195,72 @@ test('author-deleted reviews cannot be restored or hidden through admin controls
   const html = render(AdminCard, { review: { ...review, reviewable_type: 'group', isHidden: true, deleted_at: '2026-12-31T13:00:00Z' }, onModerate: () => {} })
   assert.match(html, /محذوف من صاحبه/)
   assert.doesNotMatch(html, /<button|استعادة ظهور التقييم|إخفاء التقييم/)
+})
+
+test('report dialog has RTL, predefined categories and an optional description', () => {
+  const html = render(ReportDialog, { targetType: 'review', targetId: 42, targetLabel: 'التقييم', onClose: () => {} })
+  assert.match(html, /<dialog[^>]*dir="rtl"[^>]*lang="ar"/)
+  assert.match(html, /الإبلاغ عن التقييم/)
+  assert.match(html, /<select[^>]*required/)
+  for (const category of ['harassment', 'inappropriate_content', 'privacy', 'safety', 'misleading_information', 'spam', 'other']) {
+    assert.ok(html.includes('value="' + category + '"'))
+  }
+  assert.match(html, /الوصف \(اختياري\)/)
+  assert.doesNotMatch(html, /<textarea[^>]*required/)
+  assert.match(html, /٠ \/ ١٬٠٠٠/)
+})
+
+test('report buttons are opt-in and never rendered for author management or admin cards', () => {
+  const action = createElement(ReportButton, { targetType: 'review', targetId: review.id, targetLabel: 'التقييم' })
+  assert.match(render(Card, { review, reportAction: action }), /الإبلاغ عن التقييم/)
+  assert.doesNotMatch(render(Card, { review }), /الإبلاغ عن التقييم/)
+  assert.doesNotMatch(render(AdminCard, { review: { ...review, reviewable_type: 'group' }, onModerate: () => {} }), /الإبلاغ عن التقييم/)
+})
+
+test('public review actions exclude known own reviews and remain anonymous', () => {
+  const state = { auth: { initialized: true, isAuthenticated: true, user: { id: 7, status: 'Active' } } }
+  const renderCards = (auth, ownership) => {
+    const store = configureStore({ reducer: () => ({ auth }) })
+    return renderToStaticMarkup(createElement(Provider, { store }, createElement(ReportableCards, {
+      reviews: [review, { ...review, id: 99, comment: 'Another comment' }],
+      showReviewer: false,
+      ownership,
+    })))
+  }
+  const html = renderCards(state.auth, { ready: true, ownIds: [review.id] })
+  assert.equal((html.match(/الإبلاغ عن التقييم/g) || []).length, 1)
+  assert.doesNotMatch(html, /Example member|reviewer\.png/)
+  assert.doesNotMatch(renderCards(state.auth, { ready: false, ownIds: [] }), /الإبلاغ عن التقييم/)
+  assert.doesNotMatch(renderCards({ ...state.auth, user: { id: 7, status: 'Blocked' } }, { ready: true, ownIds: [] }), /الإبلاغ عن التقييم/)
+  assert.doesNotMatch(renderCards({ initialized: true, isAuthenticated: false, user: null }, { ready: true, ownIds: [] }), /الإبلاغ عن التقييم/)
+})
+
+test('admin review report shows review evidence and moderation state without specialist identity', () => {
+  const html = render(AdminReportDetails, {
+    report: { id: 1, status: 'Open', targetType: 'review', target_details: { ...review, reviewable_type: 'specialist', status: 'hidden', isHidden: true, moderatedAt: '2026-12-31T14:00:00Z' } },
+    onChangeStatus: () => {},
+  })
+  assert.match(html, /تفاصيل التقييم المبلّغ عنه/)
+  assert.match(html, /أخصائي/)
+  assert.match(html, /مخفي من الإدارة/)
+  assert.match(html, /آخر إجراء إشرافي/)
+  assert.match(html, /Example public comment/)
+  assert.match(html, /٤ \/ ٥/)
+  assert.match(html, /<time datetime="2026-12-31T12:00:00Z"/i)
+  assert.doesNotMatch(html, /Example member|reviewer\.png|الإبلاغ عن التقييم/)
+})
+
+test('admin report closure form displays saved note, preserves statuses and supports missing review', () => {
+  const html = render(AdminReportDetails, {
+    report: { id: 1, status: 'Resolved', targetType: 'review', target_details: { name: 'Unavailable', status: null }, resolutionNote: 'Saved investigation note', resolvedAt: '2026-12-31T14:00:00Z' },
+    onChangeStatus: () => {},
+  })
+  assert.match(html, /التقييم غير متاح/)
+  assert.match(html, /ملاحظات المعالجة \(اختياري\)/)
+  assert.match(html, /<textarea[^>]*>Saved investigation note<\/textarea>/)
+  assert.match(html, /تاريخ المعالجة/)
+  assert.match(html, /إعادة الفتح/)
+  assert.match(html, /تمت المعالجة/)
+  assert.match(html, /رفض البلاغ/)
+  assert.match(html, /لا يخفي التقييم/)
 })

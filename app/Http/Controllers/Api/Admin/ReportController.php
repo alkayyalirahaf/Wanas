@@ -7,6 +7,9 @@ use App\Models\Report;
 use App\Models\User;
 use App\Models\Event;
 use App\Models\Group;
+use App\Models\Review;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Validation\Rule;
@@ -19,7 +22,7 @@ class ReportController extends Controller
         $validated = $request->validate([
             'search' => ['nullable', 'string', 'max:255'],
             'status' => ['nullable', Rule::in(['Open', 'Resolved', 'Dismissed'])],
-            'target_type' => ['nullable', Rule::in(['user', 'event', 'group'])],
+            'target_type' => ['nullable', Rule::in(['user', 'event', 'group', 'review'])],
             'per_page' => ['nullable', 'integer', Rule::in([10, 25, 50])],
         ]);
 
@@ -80,11 +83,32 @@ class ReportController extends Controller
                 'required',
                 Rule::in(['Open', 'Resolved', 'Dismissed']),
             ],
+            'resolutionNote' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        $report->update([
-            'status' => $validated['status'],
-        ]);
+        try {
+            $report = DB::transaction(function () use ($request, $report, $validated) {
+                $report = Report::query()->lockForUpdate()->findOrFail($report->id);
+                $status = $validated['status'];
+
+                // A repeated closure without a new note must not erase the
+                // note already recorded for that status.
+                $note = array_key_exists('resolutionNote', $validated)
+                    ? $validated['resolutionNote']
+                    : ($report->status === $status ? $report->resolutionNote : null);
+
+                $report->update([
+                    'status' => $status,
+                    'resolvedBy' => $status === 'Open' ? null : $request->user()->id,
+                    'resolvedAt' => $status === 'Open' ? null : now(),
+                    'resolutionNote' => $status === 'Open' ? null : $note,
+                ]);
+
+                return $report;
+            }, 3);
+        } catch (UniqueConstraintViolationException $exception) {
+            abort(409, 'Another open report already exists for this reporter and target.');
+        }
 
         return response()->json([
             'status' => 'success',
@@ -93,13 +117,14 @@ class ReportController extends Controller
         ]);
     }
 
-    // Resolve the reported user, event, or group.
+    // Resolve current and historical report targets for the existing admin screen.
     private function getTargetDetails(Report $report): array
     {
         $target = match ($report->targetType) {
             'user' => User::withTrashed()->find($report->targetId),
             'event' => Event::withTrashed()->find($report->targetId),
             'group' => Group::withTrashed()->find($report->targetId),
+            'review' => Review::withTrashed()->find($report->targetId),
             default => null,
         };
 
@@ -107,6 +132,19 @@ class ReportController extends Controller
             return [
                 'name' => 'العنصر غير موجود أو تم حذفه',
                 'status' => null,
+            ];
+        }
+
+        if ($target instanceof Review) {
+            return [
+                'name' => 'تقييم رقم '.$target->id,
+                'status' => $target->trashed() ? 'deleted' : ($target->isHidden ? 'hidden' : 'visible'),
+                'rating' => $target->rating,
+                'comment' => $target->comment,
+                'reviewable_type' => $target->reviewable_type,
+                'created_at' => $target->created_at,
+                'isHidden' => $target->isHidden,
+                'moderatedAt' => $target->moderatedAt,
             ];
         }
 

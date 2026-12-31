@@ -81,6 +81,16 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return $this->hasMany(Report::class, 'reporterId');
     }
+    public function receivedReports()
+    {
+        return $this->morphMany(Report::class, 'target', 'targetType', 'targetId');
+    }
+
+    public function resolvedReports()
+    {
+        return $this->hasMany(Report::class, 'resolvedBy');
+    }
+
     public function facilitatorApplications()
     {
         return $this->hasMany(FacilitatorApplication::class, 'userId');
