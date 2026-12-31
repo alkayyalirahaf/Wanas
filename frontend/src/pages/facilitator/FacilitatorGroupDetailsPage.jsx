@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import FacilitatorLayout from '../../components/layout/FacilitatorLayout.jsx'
 import api from '../../services/axios.js'
 
 function FacilitatorGroupDetailsPage() {
   const { id } = useParams()
+  const location = useLocation()
+  const openEditOnLoad = useRef(Boolean(location.state?.editGroup))
   const [group, setGroup] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -43,7 +45,21 @@ function FacilitatorGroupDetailsPage() {
 
       try {
         const response = await api.get(`/facilitator/groups/${id}`)
-        if (isCurrent) setGroup(response.data || null)
+        if (isCurrent) {
+          const loadedGroup = response.data || null
+          setGroup(loadedGroup)
+          if (loadedGroup && openEditOnLoad.current) {
+            openEditOnLoad.current = false
+            setEditForm({
+              title: loadedGroup.title || '',
+              topic: loadedGroup.topic || '',
+              description: loadedGroup.description || '',
+              coverImageUrl: loadedGroup.coverImageUrl || '',
+              isPrivate: Boolean(loadedGroup.isPrivate),
+            })
+            setShowEditForm(true)
+          }
+        }
       } catch (requestError) {
         if (!isCurrent) return
 

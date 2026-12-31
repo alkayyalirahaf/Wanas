@@ -10,6 +10,8 @@ const emptyFilters = {
   maxPrice: '',
 }
 
+const governorates = ['عمان', 'إربد', 'الزرقاء', 'البلقاء', 'الكرك', 'الطفيلة', 'معان', 'العقبة', 'جرش', 'عجلون', 'مادبا', 'المفرق']
+
 function SpecialistsPage() {
   const [inputs, setInputs] = useState(emptyFilters)
   const [filters, setFilters] = useState(emptyFilters)
@@ -143,13 +145,14 @@ function SpecialistsPage() {
                 />
               </label>
               <label className="col-span-2 block min-w-0 max-[767px]:col-span-full">
-                <span className="mb-[5px] block text-[14px] font-semibold text-wanas-plum">المدينة</span>
-                <input className="min-h-10 w-full min-w-0 rounded-[9px] border border-[#d8ccdc] bg-white px-3 py-2 text-[14px] text-wanas-plum placeholder:text-[#958b96] focus:border-wanas-coral focus:outline-2 focus:outline-offset-1 focus:outline-[#f3e5e0]"
-                  type="search"
+                <span className="mb-[5px] block text-[14px] font-semibold text-wanas-plum">المحافظة</span>
+                <select className="min-h-10 w-full min-w-0 rounded-[9px] border border-[#d8ccdc] bg-white px-3 py-2 text-[14px] text-wanas-plum focus:border-wanas-coral focus:outline-2 focus:outline-offset-1 focus:outline-[#f3e5e0]"
                   value={inputs.city}
                   onChange={(event) => updateInput('city', event.target.value)}
-                  placeholder="اكتب المدينة"
-                />
+                >
+                  <option value="">جميع المحافظات</option>
+                  {governorates.map((city) => <option key={city} value={city}>{city}</option>)}
+                </select>
               </label>
               <div className="col-span-2 grid grid-cols-2 gap-3 max-[767px]:col-span-full">
                 <label className="block min-w-0">

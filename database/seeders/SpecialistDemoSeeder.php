@@ -110,7 +110,7 @@ class SpecialistDemoSeeder extends Seeder
             'password' => Hash::make((string) env('WANAS_DEMO_PASSWORD', 'WanasDemo#2026')),
             'role' => 'specialist',
             'status' => 'Active',
-            'profileImageUrl' => '/images/hero-support.jpg',
+            'profileImageUrl' => null,
             'bio' => $definition['bio'],
         ]);
     }

@@ -19,6 +19,7 @@ use App\Http\Controllers\Api\Specialist\SpecialistDocumentController;
 use App\Http\Controllers\Api\Specialist\SpecialistSlotController;
 use App\Http\Controllers\Api\Specialist\BookingController;
 use App\Http\Controllers\Api\Specialist\SpecialistEventController;
+use App\Http\Controllers\Api\Specialist\SpecialistEarningsController;
 use App\Http\Controllers\Api\User\ProfileController;
 use App\Http\Controllers\Api\User\FacilitatorApplicationController as MemberFacilitatorApplicationController;
 use App\Http\Controllers\Api\User\BookingController as UserBookingController;
@@ -105,6 +106,7 @@ Route::post('/login', [LoginController::class, 'login']);
 Route::get('/specialists', [SpecialistController::class, 'index']);
 Route::get('/specialists/{id}', [SpecialistController::class, 'show']);
 Route::get('/events', [EventController::class, 'index']);
+Route::get('/event-groups', [EventController::class, 'groups']);
 Route::get('/events/{id}', [EventController::class, 'show']);
 Route::get('/groups', [GroupController::class, 'index']);
 Route::get('/groups/{id}', [GroupController::class, 'show']);
@@ -115,6 +117,7 @@ Route::get('/groups/{id}/events', [GroupController::class, 'events']);
 Route::middleware(['auth:sanctum', 'specialist'])->group(function () {
 
     // Profile and Documents
+    Route::get('/specialist/profile', [SpecialistProfileController::class, 'show']);
     Route::put('/specialist/profile', [SpecialistProfileController::class, 'update']);
     Route::post('/specialist/documents', [SpecialistDocumentController::class, 'store']);
 
@@ -139,6 +142,10 @@ Route::middleware(['auth:sanctum', 'specialist'])->group(function () {
     Route::get('/specialist/bookings', [BookingController::class, 'index']);
     Route::get('/specialist/bookings/{id}', [BookingController::class, 'show']);
     Route::put('/specialist/bookings/{id}/cancel', [BookingController::class, 'cancel']);
+
+    // Specialist earnings are calculated from successful payments on their own bookings.
+    Route::get('/specialist/earnings/summary', [SpecialistEarningsController::class, 'summary']);
+    Route::get('/specialist/earnings', [SpecialistEarningsController::class, 'index']);
 });
 
 
@@ -165,14 +172,14 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/bookings', [UserBookingController::class, 'store']);
     Route::post('/bookings/{booking}/cancel', [UserBookingController::class, 'cancel']);
 
-    // Specialists
-    Route::get('/specialists/{id}/slots', [SpecialistController::class, 'slots']);
+
 
 
     //Groups
     Route::get('/my-groups', [GroupController::class, 'myGroups']);
     Route::get('/groups/{id}/membership', [GroupController::class, 'membership']);
-    Route::post('/groups/{id}/join', [GroupController::class, 'join']);
+    Route::post('/groups/{id}/join', [GroupController::class, 'join'])
+        ->middleware('member');
     Route::patch('/groups/{id}/leave', [GroupController::class, 'leaveGroup']);
 
 
@@ -211,6 +218,9 @@ Route::middleware('auth:sanctum')->group(function () {
 
 
 });
+
+// Specialists
+    Route::get('/specialists/{id}/slots', [SpecialistController::class, 'slots']);
 
 // Facilitator
 Route::middleware(['auth:sanctum', 'facilitator'])

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Auth;
 
 class AdminAuthController extends Controller
 {
@@ -30,12 +31,12 @@ class AdminAuthController extends Controller
             ], 401);
         }
 
-        // Create a Sanctum token
-        $token = $admin->createToken('admin-token')->plainTextToken;
+        Auth::guard('web')->login($admin);
+        $request->session()->regenerate();
 
         return response()->json([
             'message' => 'Login successful.',
-            'token' => $token,
+
             'admin' => [
                 'id' => $admin->getKey(),
                 'name' => $admin->name,
@@ -49,8 +50,10 @@ class AdminAuthController extends Controller
 
     public function logout(Request $request)
     {
-        // Delete the current access token
-        $request->user()->currentAccessToken()->delete();
+        Auth::guard('web')->logout();
+
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
 
         return response()->json([
             'message' => 'Logout successful.',

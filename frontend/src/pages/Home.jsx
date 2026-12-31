@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 import PublicLayout from '../components/layout/PublicLayout.jsx'
@@ -8,24 +8,37 @@ import EventsSection from '../components/landing/EventsSection.jsx'
 import api from '../services/axios.js'
 
 function Home() {
-  const { hash } = useLocation()
+  const { hash, key } = useLocation()
   const { initialized, isAuthenticated, user } = useSelector((state) => state.auth)
   const [facilitatorApplication, setFacilitatorApplication] = useState(null)
   const [applicationLoading, setApplicationLoading] = useState(true)
   const [applicationError, setApplicationError] = useState(false)
 
-  useEffect(() => {
-    if (hash) {
-      document.getElementById(hash.slice(1))?.scrollIntoView({
-        behavior: 'smooth',
-      })
-    } else {
-      window.scrollTo({
-        top: 0,
-        behavior: 'smooth',
-      })
+  useLayoutEffect(() => {
+    if (!hash) return
+    const target = document.getElementById(hash.slice(1))
+    if (!target) return
+
+    const header = target.closest('.public-layout')?.querySelector('header')
+    function alignSection() {
+      const offset = (header?.getBoundingClientRect().height || 0) + 12
+      const top = window.scrollY + target.getBoundingClientRect().top - offset
+      window.scrollTo({ top, behavior: 'instant' })
     }
-  }, [hash])
+
+    alignSection()
+    // Landing cards load asynchronously and can move the target after navigation.
+    const observer = new ResizeObserver(alignSection)
+    const main = target.closest('main')
+    if (main) observer.observe(main)
+    const stopFollowing = () => observer.disconnect()
+    const inputs = ['wheel', 'touchstart', 'pointerdown', 'keydown']
+    inputs.forEach((event) => window.addEventListener(event, stopFollowing, { passive: true }))
+    return () => {
+      observer.disconnect()
+      inputs.forEach((event) => window.removeEventListener(event, stopFollowing))
+    }
+  }, [hash, key])
 
   useEffect(() => {
     if (!initialized || !isAuthenticated || user?.role !== 'member') return
@@ -67,10 +80,10 @@ function Home() {
             </div>
             <div className="relative z-2 order-1 max-w-[545px] flex-[1_1_48%] max-[720px]:order-2 max-[720px]:mx-auto max-[720px]:w-full max-[720px]:max-w-[620px] max-[720px]:flex-auto">
               <span className="text-[13px] font-bold text-wanas-coral"><span className="me-[7px] inline-block h-[7px] w-[7px] rounded-full bg-wanas-coral align-[1px]"></span> وَنَس · دعم يشبهك</span>
-              <h1 className="mt-[18px] mb-[15px] text-[clamp(42px,5.4vw,68px)] leading-[1.28] font-extrabold text-wanas-plum max-[720px]:text-[clamp(39px,10vw,56px)]">كل رحلة تصبح<br /><em className="text-wanas-coral not-italic">أخفّ حين نشاركها.</em></h1>
-              <p className="m-0 max-w-[455px] text-[17px] leading-[1.9] text-wanas-muted max-[720px]:text-[15px]">اكتشف دعماً مهنياً ومجتمعات قريبة من تجربتك. هنا تجد من يصغي إليك، ويمشي إلى جانبك، على وتيرتك.</p>
+              <h1 className="mt-[18px] mb-[15px] text-[clamp(42px,5.4vw,68px)] leading-[1.28] font-extrabold text-wanas-plum max-[720px]:text-[clamp(39px,10vw,56px)]">كل رحلة تصبح<br /><em className="text-wanas-coral not-italic">أخفّ حين نشاركها</em></h1>
+              <p className="m-0 max-w-[455px] text-[17px] leading-[1.9] text-wanas-muted max-[720px]:text-[15px]">مكان يجمعك بأشخاص يفهمونك، ومجموعات داعمة، وأخصائيين يساعدونك على المضي بخطوات تناسبك.</p>
               <div className="mt-[27px] flex flex-wrap items-center gap-[23px] max-[480px]:flex-col max-[480px]:items-stretch max-[480px]:gap-[15px]">
-                <Link className="inline-flex min-h-[48px] items-center justify-center gap-5 rounded-[3px] border border-wanas-plum bg-wanas-plum px-5 text-[14px] font-bold text-[#fffaf4] no-underline transition-colors duration-150 hover:border-wanas-coral hover:bg-wanas-coral max-[480px]:justify-between" to="/register">ابدأ رحلتك<span className="text-[18px]" aria-hidden="true">←</span></Link>
+                {initialized && !isAuthenticated && <Link className="inline-flex min-h-[48px] items-center justify-center gap-5 rounded-[3px] border border-wanas-plum bg-wanas-plum px-5 text-[14px] font-bold text-[#fffaf4] no-underline transition-colors duration-150 hover:border-wanas-coral hover:bg-wanas-coral max-[480px]:justify-between" to="/register">ابدأ رحلتك<span className="text-[18px]" aria-hidden="true">←</span></Link>}
                 <a className="inline-flex items-center gap-[10px] text-[13px] font-bold text-wanas-plum no-underline hover:text-wanas-coral max-[480px]:min-h-[38px]" href="#groups">استكشف المجموعات <span aria-hidden="true">↓</span></a>
               </div>
               <div className="mt-[31px] flex flex-wrap items-center gap-[11px] text-[11px] text-[#817984] max-[480px]:gap-[7px] max-[480px]:text-[9px]"><span>إصغاء باحترام</span><i className="h-1 w-1 rounded-full bg-wanas-lavender"></i><span>مجتمع داعم</span><i className="h-1 w-1 rounded-full bg-wanas-lavender"></i><span>خطوات على وتيرتك</span></div>
@@ -109,8 +122,7 @@ function Home() {
                 <h2 className="mt-3 mb-3 text-[clamp(28px,3.6vw,41px)] leading-[1.45] font-extrabold text-wanas-plum max-[720px]:text-[clamp(27px,7vw,36px)] max-[480px]:text-[27px]">لأن طلب الدعم<br /><em className="text-wanas-coral not-italic">خطوة تستحق الترحيب.</em></h2>
                 <p className="max-w-[590px] text-[14px] leading-[2] text-wanas-muted">وَنَس مساحة عربية تجمع الأشخاص مع مختصين معتمدين ومجتمعات مساندة. وُجدت لتقريب الدعم وجعله أكثر سهولة ودفئاً، ولتذكّرنا أن المشاركة باحترام قد تجعل الطريق أقل وحدة.</p>
                 <div className="mt-[25px] grid grid-cols-2 gap-[14px] max-[480px]:grid-cols-1">
-                  <div className="flex items-start gap-[11px] border-t border-wanas-line pt-[13px]"><span className="text-[14px] font-extrabold text-wanas-coral">١</span><p className="m-0 flex flex-col gap-1"><strong className="text-[12px] text-wanas-plum">مساحة تراعيك</strong><small className="text-[10px] leading-[1.6] text-wanas-muted">نتعامل مع تجارب الناس بتقدير وخصوصية.</small></p></div>
-                  <div className="flex items-start gap-[11px] border-t border-wanas-line pt-[13px]"><span className="text-[14px] font-extrabold text-wanas-coral">٢</span><p className="m-0 flex flex-col gap-1"><strong className="text-[12px] text-wanas-plum">دعم متكامل</strong><small className="text-[10px] leading-[1.6] text-wanas-muted">مساندة الأقران تكمل دور الرعاية المهنية.</small></p></div>
+                  
                 </div>
               </div>
             </section>

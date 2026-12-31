@@ -19,16 +19,16 @@ class SpecialistVerificationTest extends AdminApiTestCase
         $this->asAdmin()->getJson('/api/admin/specialist-verifications?per_page=51')->assertUnprocessable();
     }
 
-    public function test_document_status_filter_is_accepted_but_currently_does_not_filter_results(): void
+    public function test_document_status_filter_uses_related_verification_documents(): void
     {
         $pending = Specialist::factory()->pending()->create();
         $rejectedDocument = VerificationDocument::factory()->rejected()->create(['userId' => $pending->userId]);
         $approved = Specialist::factory()->pending()->create();
         VerificationDocument::factory()->approved()->create(['userId' => $approved->userId]);
 
-        // The endpoint validates this parameter, but its query currently ignores it.
         $this->asAdmin()->getJson('/api/admin/specialist-verifications?document_status=rejected')
-            ->assertOk()->assertJsonPath('data.total', 2);
+            ->assertOk()->assertJsonPath('data.total', 1)
+            ->assertJsonPath('data.data.0.id', $pending->id);
         $this->assertDatabaseHas('verification_documents', ['id' => $rejectedDocument->id, 'status' => 'rejected']);
     }
 

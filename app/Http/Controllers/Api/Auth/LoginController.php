@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Auth;
 
 class LoginController extends Controller
 {
@@ -27,8 +28,8 @@ class LoginController extends Controller
 
         if ($user->role === 'admin') {
             return response()->json([
-                'message' => 'Please use the admin login page.',
-            ], 403);
+                'message' => 'Invalid email or password.',
+            ], 401);
         }
 
         $isPendingSpecialist = $user->role === 'specialist'
@@ -41,11 +42,11 @@ class LoginController extends Controller
             ], 403);
         }
 
-        $token = $user->createToken('auth-token')->plainTextToken;
+        Auth::guard('web')->login($user);
+        $request->session()->regenerate();
 
         return response()->json([
             'message' => 'Login successful.',
-            'token' => $token,
             'user' => [
                 'id' => $user->id,
                 'name' => $user->name,

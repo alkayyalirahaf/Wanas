@@ -13,7 +13,7 @@ const topics = {
 function GroupsPage() {
   const [groups, setGroups] = useState([])
   const [search, setSearch] = useState('')
-  const [topic, setTopic] = useState('')
+  const [type, setType] = useState('')
   const [page, setPage] = useState(1)
   const [lastPage, setLastPage] = useState(1)
   const [total, setTotal] = useState(0)
@@ -32,7 +32,7 @@ function GroupsPage() {
         const response = await api.get('/groups', {
           params: {
             search: search || undefined,
-            topic: topic || undefined,
+            type: type || undefined,
             page,
           },
         })
@@ -54,15 +54,10 @@ function GroupsPage() {
     return () => {
       isCurrent = false
     }
-  }, [search, topic, page, retryCount])
+  }, [search, type, page, retryCount])
 
   function changeSearch(value) {
     setSearch(value)
-    setPage(1)
-  }
-
-  function changeTopic(value) {
-    setTopic(value)
     setPage(1)
   }
 
@@ -79,7 +74,7 @@ function GroupsPage() {
               اكتشف مجموعات الدعم في وَنَس، وتواصل مع أشخاص يشاركونك الاهتمامات والتجارب في بيئة تحترم الخصوصية.
             </p>
 
-            <div className="mt-8 grid gap-3 rounded-2xl border border-wanas-line bg-white p-4 shadow-sm sm:grid-cols-[minmax(0,1fr)_minmax(220px,280px)] sm:p-5">
+            <div className="mt-8 grid gap-3 rounded-2xl border border-wanas-line bg-white p-4 shadow-sm sm:grid-cols-[minmax(0,1fr)_minmax(150px,220px)] sm:p-5">
               <label className="block">
                 <span className="mb-2 block text-sm font-semibold">ابحث في المجموعات</span>
                 <input
@@ -87,20 +82,15 @@ function GroupsPage() {
                   type="search"
                   value={search}
                   onChange={(event) => changeSearch(event.target.value)}
-                  placeholder="اكتب اسم المجموعة أو وصفها"
+                  placeholder="اكتب اسم المجموعة أو موضوعها"
                 />
               </label>
               <label className="block">
-                <span className="mb-2 block text-sm font-semibold">الموضوع</span>
-                <select
-                  className="w-full rounded-xl border border-[#ddd3c9] bg-white px-4 py-3 text-wanas-plum outline-none focus:border-wanas-lavender focus:ring-2 focus:ring-[#ede3ea]"
-                  value={topic}
-                  onChange={(event) => changeTopic(event.target.value)}
-                >
-                  <option value="">كل الموضوعات</option>
-                  {Object.entries(topics).map(([value, label]) => (
-                    <option key={value} value={value}>{label}</option>
-                  ))}
+                <span className="mb-2 block text-sm font-semibold">نوع المجموعة</span>
+                <select className="w-full rounded-xl border border-[#ddd3c9] bg-white px-4 py-3 text-wanas-plum outline-none focus:border-wanas-lavender focus:ring-2 focus:ring-[#ede3ea]" value={type} onChange={(event) => { setType(event.target.value); setPage(1) }}>
+                  <option value="">جميع المجموعات</option>
+                  <option value="public">مجموعات عامة</option>
+                  <option value="private">مجموعات خاصة</option>
                 </select>
               </label>
             </div>

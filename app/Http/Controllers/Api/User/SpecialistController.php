@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\User;
 use App\Http\Controllers\Controller;
 use App\Models\Specialist;
 use App\Models\SpecialistSlot;
+use App\Support\ArabicSearch;
 use Illuminate\Http\Request;
 
 class SpecialistController extends Controller
@@ -42,15 +43,15 @@ class SpecialistController extends Controller
             $search = $validated['search'];
 
             $query->where(function ($q) use ($search) {
-                $q->where('specialty', 'like', "%{$search}%")
+                $q->whereRaw(...ArabicSearch::specialtyContains('specialists.specialty', $search))
                     ->orWhereHas('user', function ($userQuery) use ($search) {
-                        $userQuery->where('name', 'like', "%{$search}%");
+                        $userQuery->whereRaw(...ArabicSearch::contains('users.name', $search));
                     });
             });
         }
 
         if (!empty($validated['specialty'])) {
-            $query->where('specialty', 'like', '%' . $validated['specialty'] . '%');
+            $query->whereRaw(...ArabicSearch::specialtyContains('specialists.specialty', $validated['specialty']));
         }
 
         if (isset($validated['minPrice'])) {
@@ -62,7 +63,7 @@ class SpecialistController extends Controller
         }
 
         if (!empty($validated['city'])) {
-            $query->where('city', 'like', '%' . $validated['city'] . '%');
+            $query->whereRaw(...ArabicSearch::contains('specialists.city', $validated['city']));
         }
 
         $specialists = $query->latest()->paginate(10);
@@ -97,3 +98,4 @@ class SpecialistController extends Controller
         return response()->json($slots);
     }
 }
+

@@ -561,7 +561,10 @@ function SpecialistDetailsPage() {
   }, [id])
 
   const name = specialist?.user?.name || 'أخصائي'
-  const image = specialist?.user?.profileImageUrl
+  const profileImageUrl = specialist?.user?.profileImageUrl
+  const imagePath = typeof profileImageUrl === 'string' ? profileImageUrl.split('?')[0] : ''
+  const isHeroImage = imagePath === '/images/hero-support.jpg' || imagePath.endsWith('/images/hero-support.jpg')
+  const image = isHeroImage ? '' : profileImageUrl
   let price = 'السعر عند التواصل'
 
   if (specialist?.price != null && specialist.price !== '') {

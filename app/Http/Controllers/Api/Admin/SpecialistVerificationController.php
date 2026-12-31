@@ -30,7 +30,7 @@ class SpecialistVerificationController extends Controller
         $query = Specialist::query()
             ->with([
                 'user:id,name,email,phoneNumber,status,role',
-                'user.verificationDocuments:id,userId,documentType,fileUrl,status',
+                'user.verificationDocuments:id,userId,documentType,status',
             ])
             ->where('status', 'pending')
             ->whereHas('user', function ($query) {
@@ -54,6 +54,13 @@ class SpecialistVerificationController extends Controller
         // Filter by specialist specialty
         if (!empty($filters['specialty'])) {
             $query->where('specialty', $filters['specialty']);
+        }
+
+        // document_status belongs to verification_documents, not specialists.
+        if (!empty($filters['document_status'])) {
+            $query->whereHas('user.verificationDocuments', function ($documentQuery) use ($filters) {
+                $documentQuery->where('status', $filters['document_status']);
+            });
         }
 
         // Paginate results

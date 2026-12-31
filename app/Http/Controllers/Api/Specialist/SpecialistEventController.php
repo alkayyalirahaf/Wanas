@@ -18,8 +18,7 @@ class SpecialistEventController extends Controller
             'capacity' => ['required', 'integer', 'min:1'],
             'startsAt' => ['required', 'date', 'after:now'],
             'endsAt' => ['required', 'date', 'after:startsAt'],
-            'coverImageUrl' => ['nullable', 'url', 'max:255'],
-            'status' => 'Published',
+            'coverImageUrl' => ['nullable', ...$this->coverImageRules()],
         ]);
 
         $specialist = $request->user()->specialistProfile;
@@ -117,7 +116,7 @@ class SpecialistEventController extends Controller
             'capacity' => ['sometimes', 'integer', 'min:1'],
             'startsAt' => ['sometimes', 'date', 'after:now'],
             'endsAt' => ['sometimes', 'date'],
-            'coverImageUrl' => ['sometimes', 'nullable', 'url', 'max:255'],
+            'coverImageUrl' => ['sometimes', 'nullable', ...$this->coverImageRules()],
             'status' => ['sometimes', 'in:Draft,Published'],
         ]);
 
@@ -204,5 +203,28 @@ class SpecialistEventController extends Controller
             'message' => 'Event canceled successfully.',
             'data' => $event,
         ], 200);
+    }
+
+    private function coverImageRules(): array
+    {
+        return [
+            'string',
+            'max:255',
+            function ($attribute, $value, $fail) {
+                if (!is_string($value)) {
+                    return;
+                }
+
+                $isLocalImagePath = preg_match(
+                    '~^/images/[A-Za-z0-9][A-Za-z0-9._-]*\.(?:avif|gif|jpe?g|png|webp)$~i',
+                    $value
+                ) === 1;
+                $isHttpUrl = \Illuminate\Support\Str::isUrl($value, ['http', 'https']);
+
+                if (!$isLocalImagePath && !$isHttpUrl) {
+                    $fail('The cover image must be an image path under /images or a valid HTTP/HTTPS URL.');
+                }
+            },
+        ];
     }
 }

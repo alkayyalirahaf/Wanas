@@ -7,7 +7,21 @@ use Illuminate\Http\Request;
 
 class SpecialistProfileController extends Controller
 {
- 
+public function show(Request $request)
+{
+    $specialist = $request->user()->specialistProfile;
+
+    if (!$specialist) {
+        return response()->json([
+            'message' => 'Specialist profile not found.',
+        ], 404);
+    }
+
+    return response()->json([
+        'specialist' => $specialist,
+    ], 200);
+}
+
 public function update(Request $request)
 {
     $validated = $request->validate([

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 import PublicLayout from '../components/layout/PublicLayout.jsx'
+import JoinEventDialog from '../components/events/JoinEventDialog.jsx'
 import api from '../services/axios.js'
 
 const locationLabels = {
@@ -35,6 +36,7 @@ function EventDetailsPage() {
   const [registrationLoading, setRegistrationLoading] = useState(false)
   const [unregistrationLoading, setUnregistrationLoading] = useState(false)
   const [confirmUnregistration, setConfirmUnregistration] = useState(false)
+  const [confirmRegistration, setConfirmRegistration] = useState(false)
   const [registrationError, setRegistrationError] = useState('')
   const [registrationMessage, setRegistrationMessage] = useState('')
   const [retryCount, setRetryCount] = useState(0)
@@ -96,7 +98,13 @@ function EventDetailsPage() {
 
     if (registrationLoading || isRegistered || !registrationKnown) return
 
-    async function registerForEvent() {
+    setRegistrationError('')
+    setRegistrationMessage('')
+    setConfirmRegistration(true)
+  }
+
+  async function registerForEvent() {
+      if (registrationLoading || isRegistered || !registrationKnown) return
       setRegistrationLoading(true)
       setRegistrationError('')
       setRegistrationMessage('')
@@ -108,6 +116,7 @@ function EventDetailsPage() {
           isRegistered: true,
           attendees_count: Number(currentEvent.attendees_count || 0) + 1,
         } : currentEvent)
+        setConfirmRegistration(false)
         setRegistrationMessage('تم تسجيلك في الفعالية بنجاح. يسعدنا انضمامك!')
       } catch (requestError) {
         const status = requestError.response?.status
@@ -115,6 +124,7 @@ function EventDetailsPage() {
 
         if (status === 409 && message.includes('already registered')) {
           setEvent((currentEvent) => currentEvent ? { ...currentEvent, isRegistered: true } : currentEvent)
+          setConfirmRegistration(false)
           setRegistrationMessage('أنت مسجل بالفعل في هذه الفعالية.')
         } else if (status === 409 && message.includes('fully booked')) {
           setRegistrationError('اكتملت مقاعد هذه الفعالية حالياً.')
@@ -126,9 +136,6 @@ function EventDetailsPage() {
       } finally {
         setRegistrationLoading(false)
       }
-    }
-
-    registerForEvent()
   }
 
   async function unregisterFromEvent() {
@@ -301,6 +308,7 @@ function EventDetailsPage() {
           )}
         </div>
       </main>
+      {confirmRegistration && event && <JoinEventDialog eventTitle={event.title} loading={registrationLoading} error={registrationError} onCancel={() => { setConfirmRegistration(false); setRegistrationError('') }} onConfirm={registerForEvent} />}
       {confirmUnregistration && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#241a28]/55 p-4" role="presentation" onMouseDown={(clickEvent) => { if (clickEvent.target === clickEvent.currentTarget && !unregistrationLoading) setConfirmUnregistration(false) }}>
           <section className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl" role="alertdialog" aria-modal="true" aria-labelledby="unregister-event-title" aria-describedby="unregister-event-description">

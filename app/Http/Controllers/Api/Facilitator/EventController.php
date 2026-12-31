@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use App\Models\Group;
 use Illuminate\Validation\ValidationException;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Storage;
 
 class EventController extends Controller
 {
@@ -52,6 +53,7 @@ class EventController extends Controller
 
     public function store(Request $request)
     {
+        $this->normalizeDates($request);
         $validated = $request->validate([
             'groupId' => ['required', 'integer', 'exists:groups,id'],
             'title' => ['required', 'string', 'max:200'],
@@ -62,6 +64,7 @@ class EventController extends Controller
             'startsAt' => ['required', 'date', 'after:now'],
             'endsAt' => ['required', 'date', 'after:startsAt'],
             'coverImageUrl' => ['nullable', 'string', 'max:255'],
+            'coverImage' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ]);
 
         // Check that the group belongs to the authenticated facilitator and is active.
@@ -70,10 +73,16 @@ class EventController extends Controller
             ->where('status', 'Active')
             ->firstOrFail();
 
-        $event = Event::create([
-            ...$validated,
-            'hostId' => auth()->id(),
-        ]);
+        $path = $this->storeCover($request, $validated);
+        try {
+            $event = Event::create([
+                ...$validated,
+                'hostId' => auth()->id(),
+            ]);
+        } catch (\Throwable $exception) {
+            if ($path) Storage::disk('public')->delete($path);
+            throw $exception;
+        }
 
         return response()->json([
             'message' => 'Event created successfully.',
@@ -110,6 +119,7 @@ class EventController extends Controller
             })
             ->findOrFail($id);
 
+        $this->normalizeDates($request);
         $validated = $request->validate([
             'title' => ['sometimes', 'required', 'string', 'max:200'],
             'description' => ['sometimes', 'nullable', 'string'],
@@ -119,6 +129,7 @@ class EventController extends Controller
             'startsAt' => ['sometimes', 'required', 'date', 'after:now'],
             'endsAt' => ['sometimes', 'required', 'date'],
             'coverImageUrl' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'coverImage' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ]);
 
         if (
@@ -145,12 +156,54 @@ class EventController extends Controller
             ]);
         }
 
-        $event->update($validated);
+        $path = $this->storeCover($request, $validated);
+        try {
+            $event->update($validated);
+        } catch (\Throwable $exception) {
+            if ($path) Storage::disk('public')->delete($path);
+            throw $exception;
+        }
 
         return response()->json([
             'message' => 'Event updated successfully.',
             'event' => $event->load('group:id,title'),
         ]);
+    }
+
+    // The form uses Jordan local time. Explicit offsets from API clients are respected.
+    private function normalizeDates(Request $request): void
+    {
+        foreach (['startsAt', 'endsAt'] as $field) {
+            $value = $request->input($field);
+            if (is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/', $value)) {
+                if (validator([$field => $value], [$field => 'date'])->passes()) {
+                    $request->merge([$field => Carbon::parse($value)->utc()->toIso8601String()]);
+                }
+                continue;
+            }
+            if (!is_string($value) || !preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/', $value)) {
+                continue;
+            }
+            $format = strlen($value) === 16 ? 'Y-m-d\TH:i' : 'Y-m-d\TH:i:s';
+            try {
+                $date = Carbon::createFromFormat('!'.$format, $value, 'Asia/Amman');
+                if ($date && $date->format($format) === $value) {
+                    $request->merge([$field => $date->utc()->toIso8601String()]);
+                }
+            } catch (\Exception) {
+                // Leave invalid values for the date validator.
+            }
+        }
+    }
+
+    private function storeCover(Request $request, array &$validated): ?string
+    {
+        unset($validated['coverImage']);
+        if (!$request->hasFile('coverImage')) return null;
+
+        $path = $request->file('coverImage')->store('event-covers', 'public');
+        $validated['coverImageUrl'] = $request->getSchemeAndHttpHost().'/storage/'.$path;
+        return $path;
     }
 
 

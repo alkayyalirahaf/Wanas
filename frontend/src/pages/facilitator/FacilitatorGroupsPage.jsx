@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import FacilitatorLayout from '../../components/layout/FacilitatorLayout.jsx'
 import api from '../../services/axios.js'
@@ -7,7 +7,6 @@ const emptyGroupForm = {
   title: '',
   topic: '',
   description: '',
-  coverImageUrl: '',
   isPrivate: false,
 }
 
@@ -25,9 +24,36 @@ function FacilitatorGroupsPage() {
   const [refreshCount, setRefreshCount] = useState(0)
   const [showCreateForm, setShowCreateForm] = useState(false)
   const [groupForm, setGroupForm] = useState(emptyGroupForm)
+  const [coverImage, setCoverImage] = useState(null)
+  const [previewUrl, setPreviewUrl] = useState('')
+  const previewRef = useRef('')
   const [formErrors, setFormErrors] = useState({})
   const [formError, setFormError] = useState('')
   const [createLoading, setCreateLoading] = useState(false)
+
+  useEffect(() => () => {
+    if (previewRef.current) URL.revokeObjectURL(previewRef.current)
+  }, [])
+
+  function changeCoverImage(event) {
+    const file = event.target.files?.[0] || null
+    if (previewRef.current) URL.revokeObjectURL(previewRef.current)
+    previewRef.current = ''
+    setPreviewUrl('')
+    setCoverImage(null)
+    setFormErrors((current) => ({ ...current, coverImage: '' }))
+
+    if (!file) return
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      event.target.value = ''
+      setFormErrors((current) => ({ ...current, coverImage: 'اختر صورة JPG أو PNG أو WebP بحجم لا يتجاوز 5 ميغابايت.' }))
+      return
+    }
+    const url = URL.createObjectURL(file)
+    previewRef.current = url
+    setPreviewUrl(url)
+    setCoverImage(file)
+  }
 
   useEffect(() => {
     let isCurrent = true
@@ -103,6 +129,10 @@ function FacilitatorGroupsPage() {
 
   function openCreateForm() {
     setGroupForm(emptyGroupForm)
+    if (previewRef.current) URL.revokeObjectURL(previewRef.current)
+    previewRef.current = ''
+    setPreviewUrl('')
+    setCoverImage(null)
     setFormErrors({})
     setFormError('')
     setShowCreateForm(true)
@@ -123,10 +153,6 @@ function FacilitatorGroupsPage() {
       newErrors.topic = 'يجب ألا يتجاوز الموضوع 50 حرفاً.'
     }
 
-    if (groupForm.coverImageUrl.length > 255) {
-      newErrors.coverImageUrl = 'يجب ألا يتجاوز رابط الصورة 255 حرفاً.'
-    }
-
     setFormErrors(newErrors)
     return Object.keys(newErrors).length === 0
   }
@@ -140,7 +166,13 @@ function FacilitatorGroupsPage() {
     setCreateLoading(true)
 
     try {
-      const response = await api.post('/facilitator/groups', groupForm)
+      const data = new FormData()
+      data.append('title', groupForm.title)
+      data.append('topic', groupForm.topic)
+      data.append('description', groupForm.description)
+      data.append('isPrivate', groupForm.isPrivate ? '1' : '0')
+      if (coverImage) data.append('coverImage', coverImage)
+      const response = await api.post('/facilitator/groups', data)
       const createdGroupId = response.data?.group?.id
 
       if (!createdGroupId) {
@@ -205,9 +237,11 @@ function FacilitatorGroupsPage() {
                 {formErrors.description && <span className="mt-1 block text-xs text-red-700" role="alert">{formErrors.description}</span>}
               </label>
               <label className="text-sm font-semibold text-wanas-plum">
-                رابط صورة الغلاف
-                <input className="mt-2 w-full rounded-xl border border-wanas-line bg-white px-4 py-3 font-normal text-wanas-ink focus:border-wanas-lavender focus:outline-none" name="coverImageUrl" value={groupForm.coverImageUrl} onChange={changeFormField} maxLength={255} />
-                {formErrors.coverImageUrl && <span className="mt-1 block text-xs text-red-700" role="alert">{formErrors.coverImageUrl}</span>}
+                صورة الغلاف (اختياري)
+                <input className="mt-2 w-full rounded-xl border border-wanas-line bg-white px-4 py-3 font-normal text-wanas-ink focus:border-wanas-lavender focus:outline-none" type="file" name="coverImage" accept="image/jpeg,image/png,image/webp" onChange={changeCoverImage} />
+                <span className="mt-1 block text-xs font-normal text-wanas-muted">JPG أو PNG أو WebP، حتى 5 ميغابايت.</span>
+                {previewUrl && <img className="mt-3 h-36 w-full rounded-xl object-cover" src={previewUrl} alt="معاينة صورة الغلاف" />}
+                {formErrors.coverImage && <span className="mt-1 block text-xs text-red-700" role="alert">{formErrors.coverImage}</span>}
               </label>
               <label className="text-sm font-semibold text-wanas-plum">
                 خصوصية القروب <span className="text-wanas-coral">*</span>
@@ -244,20 +278,23 @@ function FacilitatorGroupsPage() {
         {!loading && !error && groups.length > 0 && (
           <div className="mt-6 grid gap-4 lg:grid-cols-2">
             {groups.map((group) => (
-              <article className="flex flex-col rounded-2xl border border-wanas-line bg-wanas-cream p-5" key={group.id}>
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <p className="text-sm font-semibold text-wanas-coral">{group.topic || 'مجموعة دعم'}</p>
-                    <h2 className="mt-1 text-xl font-bold text-wanas-plum">{group.title}</h2>
+              <article className="rounded-2xl border border-wanas-line bg-wanas-cream p-4" key={group.id}>
+                <div className="flex items-start gap-3">
+                  {group.coverImageUrl && <img className="h-20 w-20 shrink-0 rounded-xl object-cover" src={group.coverImageUrl} alt="" loading="lazy" />}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <h2 className="break-words text-lg font-bold text-wanas-plum">{group.title}</h2>
+                      <span className={`rounded-full px-3 py-1 text-xs font-bold ${group.status === 'Active' ? 'bg-[#EEF3ED] text-[#49654F]' : 'bg-wanas-beige text-wanas-plum'}`}>
+                        {group.status === 'Active' ? 'نشطة' : 'مؤرشفة'}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs text-wanas-muted">{group.topic || 'مجموعة دعم'} · {group.isPrivate ? 'مجموعة خاصة' : 'مجموعة عامة'}</p>
+                    {group.description && <p className="mt-2 line-clamp-2 break-words text-sm text-wanas-muted">{group.description}</p>}
                   </div>
-                  <span className={`rounded-full px-3 py-1 text-xs font-bold ${group.status === 'Active' ? 'bg-[#EEF3ED] text-[#49654F]' : 'bg-wanas-beige text-wanas-plum'}`}>
-                    {group.status === 'Active' ? 'نشطة' : 'مؤرشفة'}
-                  </span>
                 </div>
-                {group.description && <p className="mt-4 whitespace-pre-line leading-7 text-wanas-muted">{group.description}</p>}
-                <p className="mt-3 text-sm text-wanas-muted">{group.isPrivate ? 'مجموعة خاصة' : 'مجموعة عامة'}</p>
-                <div className="mt-5 flex flex-wrap gap-3">
-                  <Link className="rounded-xl bg-wanas-plum px-4 py-2.5 text-sm font-bold text-white hover:bg-wanas-plum-deep" to={`/facilitator/groups/${group.id}`}>تفاصيل المجموعة</Link>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Link className="rounded-xl bg-wanas-plum px-4 py-2 text-sm font-bold text-white hover:bg-wanas-plum-deep" to={`/facilitator/groups/${group.id}`}>إدارة المجموعة</Link>
+                  <Link className="rounded-xl border border-wanas-line bg-white px-4 py-2 text-sm font-bold text-wanas-plum" to={`/facilitator/groups/${group.id}`} state={{ editGroup: true }}>تعديل</Link>
                   <button
                     className="rounded-xl border border-wanas-lavender bg-white px-4 py-2.5 text-sm font-bold text-wanas-plum hover:border-wanas-coral disabled:cursor-not-allowed disabled:opacity-60"
                     type="button"

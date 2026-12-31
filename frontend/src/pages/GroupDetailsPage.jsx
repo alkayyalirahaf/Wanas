@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 import PublicLayout from '../components/layout/PublicLayout.jsx'
+import JoinEventDialog from '../components/events/JoinEventDialog.jsx'
 import api from '../services/axios.js'
 
 const topics = {
@@ -21,6 +22,7 @@ function GroupDetailsPage() {
   const { id } = useParams()
   const location = useLocation()
   const navigate = useNavigate()
+  const user = useSelector((state) => state.auth.user)
   const isAuthenticated = useSelector((state) => state.auth.isAuthenticated)
   const [group, setGroup] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -29,6 +31,63 @@ function GroupDetailsPage() {
   const [events, setEvents] = useState([])
   const [eventsLoading, setEventsLoading] = useState(false)
   const [eventsError, setEventsError] = useState(false)
+  const [membership, setMembership] = useState(null)
+  const [membershipLoading, setMembershipLoading] = useState(false)
+  const [membershipError, setMembershipError] = useState(false)
+  const [showJoinForm, setShowJoinForm] = useState(false)
+  const [reason, setReason] = useState('')
+  const [expectations, setExpectations] = useState('')
+  const [privacyAgreement, setPrivacyAgreement] = useState(false)
+  const [joinLoading, setJoinLoading] = useState(false)
+  const [joinError, setJoinError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState({})
+  const [joinMessage, setJoinMessage] = useState('')
+  const [leaveLoading, setLeaveLoading] = useState(false)
+  const [leaveError, setLeaveError] = useState('')
+  const leaveDialog = useRef(null)
+  const [eventJoining, setEventJoining] = useState(null)
+  const [eventToJoin, setEventToJoin] = useState(null)
+  const [eventJoinError, setEventJoinError] = useState('')
+
+  const isMember = isAuthenticated && user?.role === 'member'
+  const canCheckMembership = isMember || (isAuthenticated && user?.role === 'facilitator')
+  const isOwner = isAuthenticated && String(group?.ownerId) === String(user?.id)
+
+  async function leaveGroup() {
+    setLeaveLoading(true)
+    setLeaveError('')
+    try {
+      await api.patch(`/groups/${group.id}/leave`)
+      leaveDialog.current?.close()
+      setMembership({ status: 'Left' })
+      setJoinMessage('غادرت المجموعة بنجاح.')
+    } catch (requestError) {
+      setLeaveError(requestError.response?.data?.message || 'تعذر مغادرة المجموعة حالياً.')
+    } finally {
+      setLeaveLoading(false)
+    }
+  }
+
+  async function joinEvent(eventId) {
+    if (eventJoining !== null) return
+    setEventJoining(eventId)
+    setEventJoinError('')
+    try {
+      await api.post(`/events/${eventId}/register`)
+      setEvents((current) => current.map((event) => event.id === eventId ? { ...event, isRegistered: true, attendees_count: Number(event.attendees_count || 0) + 1 } : event))
+      setEventToJoin(null)
+    } catch (requestError) {
+      const message = requestError.response?.data?.message || ''
+      if (requestError.response?.status === 409 && message.toLowerCase().includes('already registered')) {
+        setEvents((current) => current.map((event) => event.id === eventId ? { ...event, isRegistered: true } : event))
+        setEventToJoin(null)
+      } else {
+        setEventJoinError('تعذر الانضمام للفعالية. قد تكون المقاعد مكتملة، حاول تحديث الصفحة.')
+      }
+    } finally {
+      setEventJoining(null)
+    }
+  }
 
   function handleJoinClick() {
     if (!isAuthenticated) {
@@ -39,6 +98,79 @@ function GroupDetailsPage() {
           },
         },
       })
+    }
+  }
+
+  async function fetchMembership() {
+    if (!group || !canCheckMembership) return
+
+    setMembershipLoading(true)
+    setMembershipError(false)
+    try {
+      const response = await api.get(`/groups/${group.id}/membership`)
+      setMembership(response.data?.data || null)
+    } catch {
+      setMembershipError(true)
+    } finally {
+      setMembershipLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    if (!group || !canCheckMembership) return
+
+    let isCurrent = true
+    async function loadMembership() {
+      setMembershipLoading(true)
+      setMembershipError(false)
+      try {
+        const response = await api.get(`/groups/${group.id}/membership`)
+        if (isCurrent) setMembership(response.data?.data || null)
+      } catch {
+        if (isCurrent) setMembershipError(true)
+      } finally {
+        if (isCurrent) setMembershipLoading(false)
+      }
+    }
+
+    loadMembership()
+    return () => {
+      isCurrent = false
+    }
+  }, [group, canCheckMembership])
+
+  async function submitJoinRequest(event) {
+    event.preventDefault()
+    setJoinError('')
+    setFieldErrors({})
+
+    if (!reason.trim() || !expectations.trim() || !privacyAgreement) {
+      setJoinError('يرجى تعبئة جميع الحقول المطلوبة والموافقة على إرشادات الخصوصية.')
+      return
+    }
+
+    setJoinLoading(true)
+    try {
+      const response = await api.post(`/groups/${group.id}/join`, {
+        reason: reason.trim(),
+        expectations: expectations.trim(),
+        privacyAgreement,
+      })
+      setJoinMessage(response.data?.message || 'تم إرسال طلبك بنجاح.')
+      setShowJoinForm(false)
+      await fetchMembership()
+    } catch (requestError) {
+      if (requestError.response?.status === 422) {
+        setFieldErrors(requestError.response.data?.errors || {})
+        setJoinError('يرجى مراجعة البيانات المدخلة.')
+      } else if (requestError.response?.status === 409) {
+        setJoinError('لديك عضوية نشطة أو طلب انضمام قيد المراجعة لهذه المجموعة.')
+        await fetchMembership()
+      } else {
+        setJoinError('تعذر إرسال طلب الانضمام. حاول مرة أخرى.')
+      }
+    } finally {
+      setJoinLoading(false)
     }
   }
 
@@ -87,7 +219,7 @@ function GroupDetailsPage() {
       setEvents([])
       setEventsError(false)
 
-      if (!group || group.isPrivate) {
+      if (!group || (group.isPrivate && !isOwner && membership?.status !== 'Active')) {
         setEventsLoading(false)
         return
       }
@@ -109,7 +241,7 @@ function GroupDetailsPage() {
     return () => {
       isCurrent = false
     }
-  }, [group])
+  }, [group, isOwner, membership?.status, user?.id])
 
   return (
     <PublicLayout>
@@ -200,43 +332,88 @@ function GroupDetailsPage() {
                 <p className="mt-2 leading-7 text-wanas-muted">
                   اتخذ خطوتك بالوتيرة التي تناسبك. نحرص على الاحترام والخصوصية بين أعضاء وَنَس.
                 </p>
-                <button
-                  className="mt-5 w-full rounded-xl bg-wanas-plum px-5 py-3 font-semibold text-white hover:bg-wanas-plum-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-wanas-coral disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
-                  type="button"
-                  onClick={handleJoinClick}
-                  disabled={isAuthenticated}
-                >
-                  {isAuthenticated ? 'سيتم تفعيل الانضمام لاحقاً' : 'طلب الانضمام'}
-                </button>
                 {!isAuthenticated && (
-                  <p className="mt-2 text-sm text-wanas-muted">سجّل الدخول للمتابعة إلى طلب الانضمام.</p>
+                  <>
+                    <button className="mt-5 w-full rounded-xl bg-wanas-plum px-5 py-3 font-semibold text-white hover:bg-wanas-plum-deep sm:w-auto" type="button" onClick={handleJoinClick}>
+                      طلب الانضمام
+                    </button>
+                    <p className="mt-2 text-sm text-wanas-muted">سجّل الدخول للمتابعة إلى طلب الانضمام.</p>
+                  </>
+                )}
+                {isOwner && user?.role === 'facilitator' && (
+                  <p className="mt-5 rounded-xl bg-[#f8f5f1] p-4 text-wanas-muted">أنت الميسّر المسؤول عن المجموعة. <Link className="font-bold text-wanas-plum underline" to={`/facilitator/groups/${group.id}`}>إدارة المجموعة وأرشفتها</Link></p>
+                )}
+                {canCheckMembership && !isOwner && !membershipLoading && !membershipError && membership?.status === 'Active' && (
+                  <button className="mt-4 rounded-xl border border-wanas-line bg-white px-5 py-3 font-semibold text-wanas-plum disabled:opacity-60" type="button" onClick={() => { setLeaveError(''); leaveDialog.current?.showModal() }} disabled={leaveLoading}>
+                    {leaveLoading ? 'جارٍ المغادرة…' : 'مغادرة المجموعة'}
+                  </button>
+                )}
+                {joinMessage && !showJoinForm && <p className="mt-4 text-sm font-semibold text-[#49654f]" role="status">{joinMessage}</p>}
+                {isAuthenticated && !isMember && !isOwner && (
+                  <p className="mt-5 rounded-xl bg-[#f8f5f1] p-4 text-wanas-muted">طلب الانضمام متاح للأعضاء فقط.</p>
+                )}
+                {isMember && membershipLoading && <p className="mt-5 text-wanas-muted" role="status">جارٍ التحقق من حالة عضويتك…</p>}
+                {isMember && membershipError && (
+                  <div className="mt-5" role="alert">
+                    <p className="text-[#8f433c]">تعذر التحقق من حالة العضوية.</p>
+                    <button className="mt-2 font-bold text-wanas-plum underline" type="button" onClick={fetchMembership}>إعادة المحاولة</button>
+                  </div>
+                )}
+                {isMember && !membershipLoading && !membershipError && membership?.status === 'Pending' && (
+                  <p className="mt-5 rounded-xl bg-[#f8f5f1] p-4 font-semibold text-wanas-plum">طلبك قيد المراجعة.</p>
+                )}
+                {isMember && !membershipLoading && !membershipError && membership?.status !== 'Active' && membership?.status !== 'Pending' && (
+                  <>
+                    {!showJoinForm && <button className="mt-5 w-full rounded-xl bg-wanas-plum px-5 py-3 font-semibold text-white hover:bg-wanas-plum-deep sm:w-auto" type="button" onClick={() => { setShowJoinForm(true); setJoinMessage('') }}>طلب الانضمام</button>}
+                    {showJoinForm && (
+                      <form className="mt-5 grid max-w-2xl gap-4" onSubmit={submitJoinRequest}>
+                        <label className="grid gap-2 font-semibold">ما سبب رغبتك بالانضمام؟
+                          <textarea className="min-h-24 rounded-xl border border-wanas-line px-4 py-3 font-normal" value={reason} onChange={(event) => setReason(event.target.value)} maxLength={1000} required />
+                          {fieldErrors.reason && <span className="text-sm text-[#8f433c]">{fieldErrors.reason[0]}</span>}
+                        </label>
+                        <label className="grid gap-2 font-semibold">ماذا تتوقع أن تستفيد من المجموعة؟
+                          <textarea className="min-h-24 rounded-xl border border-wanas-line px-4 py-3 font-normal" value={expectations} onChange={(event) => setExpectations(event.target.value)} maxLength={1000} required />
+                          {fieldErrors.expectations && <span className="text-sm text-[#8f433c]">{fieldErrors.expectations[0]}</span>}
+                        </label>
+                        <label className="flex items-start gap-3 leading-7">
+                          <input className="mt-2 size-4 accent-wanas-plum" type="checkbox" checked={privacyAgreement} onChange={(event) => setPrivacyAgreement(event.target.checked)} required />
+                          <span>أوافق على احترام خصوصية الأعضاء وإرشادات المجموعة.</span>
+                        </label>
+                        {joinError && <p className="text-sm text-[#8f433c]" role="alert">{joinError}</p>}
+                        <div className="flex flex-wrap gap-3">
+                          <button className="rounded-xl bg-wanas-plum px-5 py-3 font-semibold text-white disabled:opacity-60" type="submit" disabled={joinLoading}>{joinLoading ? 'جارٍ إرسال الطلب…' : 'إرسال طلب الانضمام'}</button>
+                          <button className="rounded-xl border border-wanas-line px-5 py-3 font-semibold" type="button" disabled={joinLoading} onClick={() => setShowJoinForm(false)}>إلغاء</button>
+                        </div>
+                      </form>
+                    )}
+                  </>
                 )}
               </section>
 
               <section className="mt-6 rounded-3xl border border-wanas-line bg-white p-5 sm:p-8" aria-labelledby="group-events-heading">
                 <p className="font-semibold text-wanas-coral">لقاءات ومساحات مشتركة</p>
                 <h2 id="group-events-heading" className="mt-1 text-2xl font-bold">فعاليات المجموعة</h2>
-                {group.isPrivate && (
+                {group.isPrivate && !isOwner && membership?.status !== 'Active' && (
                   <p className="mt-5 rounded-xl bg-[#f8f5f1] p-4 leading-7 text-wanas-muted">
                     فعاليات المجموعة الخاصة غير متاحة للعرض العام.
                   </p>
                 )}
-                {!group.isPrivate && eventsLoading && (
+                {eventsLoading && (
                   <p className="mt-5 rounded-xl bg-[#f8f5f1] p-5 text-center text-wanas-muted" role="status">
                     جارٍ تحميل الفعاليات…
                   </p>
                 )}
-                {!group.isPrivate && !eventsLoading && eventsError && (
+                {(!group.isPrivate || isOwner || membership?.status === 'Active') && !eventsLoading && eventsError && (
                   <p className="mt-5 rounded-xl bg-[#fff4f1] p-4 text-[#8f433c]" role="alert">
                     تعذر تحميل فعاليات المجموعة حالياً.
                   </p>
                 )}
-                {!group.isPrivate && !eventsLoading && !eventsError && events.length === 0 && (
+                {(!group.isPrivate || isOwner || membership?.status === 'Active') && !eventsLoading && !eventsError && events.length === 0 && (
                   <p className="mt-5 rounded-xl bg-[#f8f5f1] p-4 leading-7 text-wanas-muted">
                     لا توجد فعاليات منشورة متاحة لهذه المجموعة حالياً.
                   </p>
                 )}
-                {!group.isPrivate && !eventsLoading && !eventsError && events.length > 0 && (
+                {(!group.isPrivate || isOwner || membership?.status === 'Active') && !eventsLoading && !eventsError && events.length > 0 && (
                   <div className="mt-5 grid gap-4 sm:grid-cols-2">
                     {events.map((event) => {
                       const eventDate = new Date(event.startsAt)
@@ -260,6 +437,7 @@ function GroupDetailsPage() {
                               <p className="mt-2 whitespace-pre-line leading-7 text-wanas-muted">{event.description}</p>
                             )}
                             <dl className="mt-4 space-y-2 text-sm text-wanas-muted">
+                              <div><dt className="inline font-semibold text-wanas-plum">المجموعة: </dt><dd className="inline">{group.title}</dd></div>
                               <div>
                                 <dt className="inline font-semibold text-wanas-plum">التاريخ والوقت: </dt>
                                 <dd className="inline">{formattedDate}</dd>
@@ -283,6 +461,13 @@ function GroupDetailsPage() {
                                 </div>
                               )}
                             </dl>
+                            {isAuthenticated && event.isRegistered === true && <p className="mt-4 font-semibold text-[#49654f]" role="status">أنت مسجل في هذه الفعالية</p>}
+                            {isAuthenticated && (!group.isPrivate || membership?.status === 'Active') && event.isRegistered === false && (event.capacity == null || Number(event.attendees_count) < Number(event.capacity)) && (
+                              <button className="mt-4 rounded-xl bg-wanas-plum px-5 py-3 font-semibold text-white hover:bg-wanas-plum-deep disabled:opacity-60" type="button" disabled={eventJoining !== null} onClick={() => { setEventJoinError(''); setEventToJoin(event) }}>
+                                {eventJoining === event.id ? 'جارٍ الانضمام…' : 'انضمام للفعالية'}
+                              </button>
+                            )}
+                            {isAuthenticated && event.isRegistered === false && event.capacity != null && Number(event.attendees_count) >= Number(event.capacity) && <p className="mt-4 text-wanas-muted">اكتملت المقاعد</p>}
                           </div>
                         </article>
                       )
@@ -294,6 +479,16 @@ function GroupDetailsPage() {
           )}
         </div>
       </main>
+      {eventToJoin && <JoinEventDialog eventTitle={eventToJoin.title} loading={eventJoining !== null} error={eventJoinError} onCancel={() => { setEventToJoin(null); setEventJoinError('') }} onConfirm={() => joinEvent(eventToJoin.id)} />}
+      <dialog ref={leaveDialog} className="fixed inset-0 m-auto w-[min(90vw,28rem)] rounded-3xl border border-wanas-line bg-white p-6 text-wanas-plum shadow-2xl backdrop:bg-[#241a28]/55" aria-labelledby="leave-group-title" aria-describedby="leave-group-description">
+        <h2 id="leave-group-title" className="text-xl font-bold">تأكيد مغادرة المجموعة</h2>
+        <p id="leave-group-description" className="mt-3 leading-7 text-wanas-muted">أنت على وشك مغادرة المجموعة. يمكنك طلب الانضمام مجدداً لاحقاً.</p>
+        {leaveError && <p className="mt-3 text-[#8f433c]" role="alert">{leaveError}</p>}
+        <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row">
+          <button className="rounded-xl border border-wanas-line px-5 py-3 font-bold" type="button" disabled={leaveLoading} onClick={() => leaveDialog.current?.close()}>إلغاء</button>
+          <button className="rounded-xl bg-[#8f433c] px-5 py-3 font-bold text-white disabled:opacity-60" type="button" disabled={leaveLoading} onClick={leaveGroup}>{leaveLoading ? 'جارٍ المغادرة…' : 'تأكيد المغادرة'}</button>
+        </div>
+      </dialog>
     </PublicLayout>
   )
 }

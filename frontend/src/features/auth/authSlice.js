@@ -29,13 +29,32 @@ export const loginUser = createAsyncThunk(
   }
 )
 
+export const loginAdmin = createAsyncThunk(
+  'auth/loginAdmin',
+  async (credentials, { rejectWithValue }) => {
+    try {
+      await getCsrfCookie()
+      const response = await api.post('/admin/login', credentials)
+      return response.data.admin
+    } catch (error) {
+      return rejectWithValue(error.response?.data?.message || 'تعذر تسجيل دخول المسؤول.')
+    }
+  }
+)
+
 export const getCurrentUser = createAsyncThunk(
   'auth/getCurrentUser',
   async (_, { rejectWithValue }) => {
     try {
       const response = await api.get('/me')
+      const user = response.data.user
 
-      return response.data.user
+      if (user?.role === 'admin') {
+        const adminResponse = await api.get('/admin/me')
+        return adminResponse.data.admin
+      }
+
+      return user
     } catch (error) {
       return rejectWithValue(
         error.response?.data?.message || 'Failed to get user'
@@ -54,6 +73,17 @@ export const logoutUser = createAsyncThunk(
       return rejectWithValue(
         error.response?.data?.message || 'Logout failed'
       )
+    }
+  }
+)
+
+export const logoutAdmin = createAsyncThunk(
+  'auth/logoutAdmin',
+  async (_, { rejectWithValue }) => {
+    try {
+      await api.post('/admin/logout')
+    } catch (error) {
+      return rejectWithValue(error.response?.data?.message || 'تعذر تسجيل الخروج.')
     }
   }
 )
@@ -102,6 +132,21 @@ const authSlice = createSlice({
         state.loading = false
         state.error = action.payload
       })
+      .addCase(loginAdmin.pending, (state) => {
+        state.loading = true
+        state.error = null
+      })
+      .addCase(loginAdmin.fulfilled, (state, action) => {
+        state.currentUserRequestId = null
+        state.loading = false
+        state.user = action.payload
+        state.isAuthenticated = true
+        state.initialized = true
+      })
+      .addCase(loginAdmin.rejected, (state, action) => {
+        state.loading = false
+        state.error = action.payload
+      })
 
       // Get current user
       .addCase(getCurrentUser.pending, (state, action) => {
@@ -144,6 +189,23 @@ const authSlice = createSlice({
         state.initialized = true
       })
       .addCase(logoutUser.rejected, (state, action) => {
+        state.logoutLoading = false
+        state.logoutError = action.payload
+      })
+      .addCase(logoutAdmin.pending, (state) => {
+        state.logoutLoading = true
+        state.logoutError = null
+      })
+      .addCase(logoutAdmin.fulfilled, (state) => {
+        state.currentUserRequestId = null
+        state.logoutLoading = false
+        state.user = null
+        state.isAuthenticated = false
+        state.error = null
+        state.logoutError = null
+        state.initialized = true
+      })
+      .addCase(logoutAdmin.rejected, (state, action) => {
         state.logoutLoading = false
         state.logoutError = action.payload
       })

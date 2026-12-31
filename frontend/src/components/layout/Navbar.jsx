@@ -6,7 +6,7 @@ import { logoutUser } from '../../features/auth/authSlice.js'
 const links = [
   { label: 'الرئيسية', to: '/' },
   { label: 'الأخصائيون', to: '/#specialists' },
-  { label: 'القروبات', to: '/#groups' },
+  { label: 'المجموعات', to: '/#groups' },
   { label: 'الفعاليات', to: '/#events' },
   { label: 'عن ونس', to: '/#about' },
 ]

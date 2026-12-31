@@ -67,12 +67,10 @@ function EventCard({ event }) {
               <dt className="inline font-semibold">المكان: </dt>
               <dd className="inline text-wanas-muted">{event.locationDetails || location}</dd>
             </div>
-            {event.group?.title && (
-              <div>
-                <dt className="inline font-semibold">المجموعة: </dt>
-                <dd className="inline text-wanas-muted">{event.group.title}</dd>
-              </div>
-            )}
+            <div>
+              <dt className="inline font-semibold">المجموعة: </dt>
+              <dd className="inline text-wanas-muted">{event.group?.title || 'فعالية مستقلة'}</dd>
+            </div>
             {!event.group?.title && event.host?.name && (
               <div>
                 <dt className="inline font-semibold">المضيف: </dt>
@@ -94,7 +92,11 @@ function EventCard({ event }) {
 function EventsPage() {
   const [events, setEvents] = useState([])
   const [eventName, setEventName] = useState('')
-  const [groupName, setGroupName] = useState('')
+  const [groupId, setGroupId] = useState('')
+  const [groups, setGroups] = useState([])
+  const [groupsError, setGroupsError] = useState(false)
+  const [groupsLoading, setGroupsLoading] = useState(true)
+  const [groupsRetry, setGroupsRetry] = useState(0)
   const [locationType, setLocationType] = useState('')
   const [location, setLocation] = useState('')
   const [page, setPage] = useState(1)
@@ -103,6 +105,24 @@ function EventsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
   const [retryCount, setRetryCount] = useState(0)
+
+  useEffect(() => {
+    let isCurrent = true
+    async function fetchGroups() {
+      setGroupsLoading(true)
+      setGroupsError(false)
+      try {
+        const response = await api.get('/event-groups')
+        if (isCurrent) setGroups(Array.isArray(response.data?.data) ? response.data.data : [])
+      } catch {
+        if (isCurrent) setGroupsError(true)
+      } finally {
+        if (isCurrent) setGroupsLoading(false)
+      }
+    }
+    fetchGroups()
+    return () => { isCurrent = false }
+  }, [groupsRetry])
 
   useEffect(() => {
     let isCurrent = true
@@ -115,7 +135,7 @@ function EventsPage() {
         const response = await api.get('/events', {
           params: {
             eventName: eventName || undefined,
-            groupName: groupName || undefined,
+            groupId: groupId || undefined,
             locationType: locationType || undefined,
             location: location || undefined,
             page,
@@ -139,7 +159,7 @@ function EventsPage() {
     return () => {
       isCurrent = false
     }
-  }, [eventName, groupName, locationType, location, page, retryCount])
+  }, [eventName, groupId, locationType, location, page, retryCount])
 
   function updateFilter(setFilter, value) {
     setFilter(value)
@@ -169,7 +189,11 @@ function EventsPage() {
             </label>
             <label className="block">
               <span className="mb-2 block text-sm font-semibold">اسم المجموعة</span>
-              <input className="w-full rounded-xl border border-[#ddd3c9] bg-white px-4 py-3 text-wanas-plum outline-none placeholder:text-[#9a9198] focus:border-wanas-lavender focus:ring-2 focus:ring-[#ede3ea]" type="search" value={groupName} onChange={(event) => updateFilter(setGroupName, event.target.value)} placeholder="ابحث باسم المجموعة" />
+              <select className="w-full rounded-xl border border-[#ddd3c9] bg-white px-4 py-3 text-wanas-plum outline-none focus:border-wanas-lavender focus:ring-2 focus:ring-[#ede3ea]" value={groupId} disabled={groupsLoading || groupsError} onChange={(event) => updateFilter(setGroupId, event.target.value)}>
+                <option value="">كل المجموعات</option>
+                {groups.map((group) => <option key={group.id} value={group.id}>{group.title}</option>)}
+              </select>
+              {groupsError && <button className="mt-2 text-sm font-semibold underline" type="button" onClick={() => setGroupsRetry((count) => count + 1)}>تعذر تحميل المجموعات، أعد المحاولة</button>}
             </label>
             <label className="block">
               <span className="mb-2 block text-sm font-semibold">نوع المكان</span>

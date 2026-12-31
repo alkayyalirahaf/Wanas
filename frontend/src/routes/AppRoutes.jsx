@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { useLayoutEffect, useRef } from 'react'
 import { useSelector } from 'react-redux'
 import Home from '../pages/Home.jsx'
 import SpecialistsPage from '../pages/SpecialistsPage.jsx'
@@ -16,6 +17,9 @@ import SpecialistAvailabilityPage from '../pages/specialist/SpecialistAvailabili
 import SpecialistBookingsPage from '../pages/specialist/SpecialistBookingsPage.jsx'
 import SpecialistBookingDetailsPage from '../pages/specialist/SpecialistBookingDetailsPage.jsx'
 import SpecialistProfilePage from '../pages/specialist/SpecialistProfilePage.jsx'
+import SpecialistEventsPage from '../pages/specialist/SpecialistEventsPage.jsx'
+import SpecialistEventFormPage from '../pages/specialist/SpecialistEventFormPage.jsx'
+import SpecialistEventDetailsPage from '../pages/specialist/SpecialistEventDetailsPage.jsx'
 import FacilitatorDashboard from '../pages/facilitator/FacilitatorDashboard.jsx'
 import FacilitatorGroupsPage from '../pages/facilitator/FacilitatorGroupsPage.jsx'
 import FacilitatorGroupDetailsPage from '../pages/facilitator/FacilitatorGroupDetailsPage.jsx'
@@ -31,8 +35,17 @@ import MyEventsPage from '../pages/member/MyEventsPage.jsx'
 import MyBookingsPage from '../pages/member/MyBookingsPage.jsx'
 import FacilitatorApplicationPage from '../pages/FacilitatorApplicationPage.jsx'
 import AIAssistantPage from '../pages/AIAssistantPage.jsx'
+import AdminLoginPage from '../pages/admin/AdminLoginPage.jsx'
+import AdminUsersPage from '../pages/admin/AdminUsersPage.jsx'
+import AdminSpecialistApplicationsPage from '../pages/admin/AdminSpecialistApplicationsPage.jsx'
+import AdminFacilitatorApplicationsPage from '../pages/admin/AdminFacilitatorApplicationsPage.jsx'
+import AdminGroupsPage from '../pages/admin/AdminGroupsPage.jsx'
+import AdminEventsPage from '../pages/admin/AdminEventsPage.jsx'
+import AdminPaymentsPage from '../pages/admin/AdminPaymentsPage.jsx'
+import AdminReportsPage from '../pages/admin/AdminReportsPage.jsx'
+import AdminProfilePage from '../pages/admin/AdminProfilePage.jsx'
 
-function ProtectedPage({ children, allowedRoles }) {
+function ProtectedPage({ children, allowedRoles, loginPath = '/login' }) {
   const location = useLocation()
   const { initialized, isAuthenticated, user } = useSelector((state) => state.auth)
 
@@ -43,7 +56,7 @@ function ProtectedPage({ children, allowedRoles }) {
   if (!isAuthenticated) {
     return (
       <Navigate
-        to="/login"
+        to={loginPath}
         replace
         state={{
           from: {
@@ -63,8 +76,31 @@ function ProtectedPage({ children, allowedRoles }) {
   return children
 }
 
+function ScrollToTop() {
+  const { pathname, hash } = useLocation()
+  const previousPath = useRef(pathname)
+
+  useLayoutEffect(() => {
+    const previous = window.history.scrollRestoration
+    window.history.scrollRestoration = 'manual'
+    return () => { window.history.scrollRestoration = previous }
+  }, [])
+
+  useLayoutEffect(() => {
+    // Home handles its section anchors after rendering.
+    if (!(pathname === '/' && hash) && (previousPath.current !== pathname || !hash)) {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+    }
+    previousPath.current = pathname
+  }, [pathname, hash])
+
+  return null
+}
+
 function AppRoutes() {
   return (
+    <>
+    <ScrollToTop />
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/specialists" element={<SpecialistsPage />} />
@@ -75,6 +111,7 @@ function AppRoutes() {
       <Route path="/events/:id" element={<EventDetailsPage />} />
       <Route path="/ai-assistant" element={<ProtectedPage allowedRoles={['member']}><AIAssistantPage /></ProtectedPage>} />
       <Route path="/login" element={<Login />} />
+      <Route path="/admin/login" element={<AdminLoginPage />} />
       <Route path="/register" element={<Register />} />
       <Route path="/account/profile" element={<ProtectedPage><ProfilePage /></ProtectedPage>} />
       <Route path="/account/member/groups" element={<ProtectedPage allowedRoles={['member']}><MyGroupsPage /></ProtectedPage>} />
@@ -87,6 +124,9 @@ function AppRoutes() {
       <Route path="/specialist/bookings" element={<ProtectedPage allowedRoles={['specialist']}><SpecialistBookingsPage /></ProtectedPage>} />
       <Route path="/specialist/bookings/:id" element={<ProtectedPage allowedRoles={['specialist']}><SpecialistBookingDetailsPage /></ProtectedPage>} />
       <Route path="/specialist/profile" element={<ProtectedPage allowedRoles={['specialist']}><SpecialistProfilePage /></ProtectedPage>} />
+      <Route path="/specialist/events/new" element={<ProtectedPage allowedRoles={['specialist']}><SpecialistEventFormPage /></ProtectedPage>} />
+      <Route path="/specialist/events/:id" element={<ProtectedPage allowedRoles={['specialist']}><SpecialistEventDetailsPage /></ProtectedPage>} />
+      <Route path="/specialist/events" element={<ProtectedPage allowedRoles={['specialist']}><SpecialistEventsPage /></ProtectedPage>} />
       <Route path="/facilitator/dashboard" element={<ProtectedPage allowedRoles={['facilitator']}><FacilitatorDashboard /></ProtectedPage>} />
       <Route path="/facilitator/groups" element={<ProtectedPage allowedRoles={['facilitator']}><FacilitatorGroupsPage /></ProtectedPage>} />
       <Route path="/facilitator/groups/:id" element={<ProtectedPage allowedRoles={['facilitator']}><FacilitatorGroupDetailsPage /></ProtectedPage>} />
@@ -96,9 +136,18 @@ function AppRoutes() {
       <Route path="/facilitator/events/new" element={<ProtectedPage allowedRoles={['facilitator']}><FacilitatorEventFormPage mode="create" /></ProtectedPage>} />
       <Route path="/facilitator/events/:id/edit" element={<ProtectedPage allowedRoles={['facilitator']}><FacilitatorEventFormPage mode="edit" /></ProtectedPage>} />
       <Route path="/facilitator/events/:id" element={<ProtectedPage allowedRoles={['facilitator']}><FacilitatorEventDetailsPage /></ProtectedPage>} />
-      <Route path="/admin/dashboard" element={<ProtectedPage allowedRoles={['admin']}><AdminDashboard /></ProtectedPage>} />
+      <Route path="/admin/dashboard" element={<ProtectedPage allowedRoles={['admin']} loginPath="/admin/login"><AdminDashboard /></ProtectedPage>} />
+      <Route path="/admin/users" element={<ProtectedPage allowedRoles={['admin']} loginPath="/admin/login"><AdminUsersPage /></ProtectedPage>} />
+      <Route path="/admin/specialist-applications" element={<ProtectedPage allowedRoles={['admin']} loginPath="/admin/login"><AdminSpecialistApplicationsPage /></ProtectedPage>} />
+      <Route path="/admin/facilitator-applications" element={<ProtectedPage allowedRoles={['admin']} loginPath="/admin/login"><AdminFacilitatorApplicationsPage /></ProtectedPage>} />
+      <Route path="/admin/groups" element={<ProtectedPage allowedRoles={['admin']} loginPath="/admin/login"><AdminGroupsPage /></ProtectedPage>} />
+      <Route path="/admin/events" element={<ProtectedPage allowedRoles={['admin']} loginPath="/admin/login"><AdminEventsPage /></ProtectedPage>} />
+      <Route path="/admin/payments" element={<ProtectedPage allowedRoles={['admin']} loginPath="/admin/login"><AdminPaymentsPage /></ProtectedPage>} />
+      <Route path="/admin/reports" element={<ProtectedPage allowedRoles={['admin']} loginPath="/admin/login"><AdminReportsPage /></ProtectedPage>} />
+      <Route path="/admin/profile" element={<ProtectedPage allowedRoles={['admin']} loginPath="/admin/login"><AdminProfilePage /></ProtectedPage>} />
       <Route path="*" element={<NotFound />} />
     </Routes>
+    </>
   )
 }
 

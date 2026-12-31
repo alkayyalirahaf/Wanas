@@ -116,6 +116,51 @@ class GroupDetailsTest extends TestCase
             ->assertJsonPath('data', null);
     }
 
+    public function test_guest_cannot_access_membership_or_join_endpoints(): void
+    {
+        $group = Group::factory()->create();
+        $payload = [
+            'reason' => 'أرغب في المشاركة.',
+            'expectations' => 'أتطلع إلى الدعم.',
+            'privacyAgreement' => true,
+        ];
+
+        $this->getJson("/api/groups/{$group->id}/membership")->assertUnauthorized();
+        $this->postJson("/api/groups/{$group->id}/join", $payload)->assertUnauthorized();
+    }
+
+    public function test_non_members_cannot_access_member_membership_or_join_endpoints(): void
+    {
+        $group = Group::factory()->create();
+        $specialist = User::factory()->create(['role' => 'specialist']);
+        $payload = [
+            'reason' => 'أرغب في المشاركة.',
+            'expectations' => 'أتطلع إلى الدعم.',
+            'privacyAgreement' => true,
+        ];
+
+        $this->actingAs($specialist, 'sanctum')
+            ->getJson("/api/groups/{$group->id}/membership")
+            ->assertForbidden();
+        $this->actingAs($specialist, 'sanctum')
+            ->postJson("/api/groups/{$group->id}/join", $payload)
+            ->assertForbidden();
+    }
+
+    public function test_inactive_groups_cannot_be_joined(): void
+    {
+        $member = User::factory()->member()->create();
+        $archivedGroup = Group::factory()->archived()->create();
+
+        $this->actingAs($member, 'sanctum')
+            ->postJson("/api/groups/{$archivedGroup->id}/join", [
+                'reason' => 'أرغب في المشاركة.',
+                'expectations' => 'أتطلع إلى الدعم.',
+                'privacyAgreement' => true,
+            ])
+            ->assertNotFound();
+    }
+
     public function test_my_groups_returns_only_the_users_active_and_pending_memberships(): void
     {
         $member = User::factory()->member()->create();

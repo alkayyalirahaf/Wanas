@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useSelector } from 'react-redux'
 import SpecialistLayout from '../../components/layout/SpecialistLayout.jsx'
 import api from '../../services/axios.js'
 
@@ -61,6 +62,9 @@ function getActionError(requestError, fallbackMessage) {
 }
 
 function SpecialistAvailabilityPage() {
+  const user = useSelector((state) => state.auth.user)
+  const accountStatus = String(user?.status || '').toLowerCase()
+  const canCreateSlots = accountStatus === 'active' || accountStatus === 'approved'
   const [slots, setSlots] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
@@ -105,6 +109,8 @@ function SpecialistAvailabilityPage() {
   }, [retryCount, refreshCount])
 
   function openCreateForm() {
+    if (!canCreateSlots) return
+
     setFormMode('create')
     setEditingSlotId(null)
     setFormValues(emptyForm)
@@ -174,6 +180,11 @@ function SpecialistAvailabilityPage() {
     setFormError('')
     setMessage('')
 
+    if (formMode === 'create' && !canCreateSlots) {
+      setFormError('إضافة المواعيد متاحة بعد تفعيل حساب الأخصائي.')
+      return
+    }
+
     if (!validateForm()) return
 
     setSaving(true)
@@ -240,11 +251,17 @@ function SpecialistAvailabilityPage() {
             className="min-h-11 rounded-lg bg-wanas-plum px-5 font-bold text-white hover:bg-wanas-plum-deep disabled:cursor-not-allowed disabled:opacity-60"
             type="button"
             onClick={openCreateForm}
-            disabled={saving || deletingSlotId !== null}
+            disabled={!canCreateSlots || saving || deletingSlotId !== null}
           >
             إضافة موعد
           </button>
         </div>
+
+        {!canCreateSlots && (
+          <p className="mt-3 text-sm text-wanas-muted" role="note">
+            إضافة المواعيد متاحة بعد تفعيل حساب الأخصائي.
+          </p>
+        )}
 
         {message && (
           <p className="mt-5 rounded-xl border border-[#C9D8C9] bg-[#F5F8F3] p-4 text-[#49654F]" role="status">

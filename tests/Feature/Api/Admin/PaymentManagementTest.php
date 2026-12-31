@@ -10,9 +10,11 @@ class PaymentManagementTest extends AdminApiTestCase
     {
         Payment::factory()->create(['status' => 'succeeded', 'stripePaymentIntentId' => 'pi_search_target']);
         Payment::factory()->failed()->create();
+        Payment::factory()->create(['status' => 'pending']);
         $this->asAdmin()->getJson('/api/admin/payments?search=pi_search_target&status=succeeded&per_page=10')
             ->assertOk()->assertJsonPath('data.total', 1);
         $this->asAdmin()->getJson('/api/admin/payments?status=invalid')->assertUnprocessable();
+        $this->asAdmin()->getJson('/api/admin/payments?status=pending')->assertOk()->assertJsonPath('data.total', 1);
         $this->asAdmin()->getJson('/api/admin/payments?per_page=11')->assertUnprocessable();
     }
 

@@ -17,7 +17,7 @@ class PaymentManagementController extends Controller
             'search' => ['nullable', 'string', 'max:255'],
             'status' => [
                 'nullable',
-                Rule::in(['succeeded', 'failed', 'refunded']),
+                Rule::in(['pending', 'succeeded', 'failed', 'refunded']),
             ],
             'per_page' => ['nullable', 'integer', Rule::in([10, 25, 50])],
         ]);

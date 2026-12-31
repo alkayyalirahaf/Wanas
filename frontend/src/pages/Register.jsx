@@ -42,6 +42,7 @@ function Register() {
   const [profile, setProfile] = useState(emptyProfile)
   const [idCard, setIdCard] = useState(null)
   const [license, setLicense] = useState(null)
+  const [commissionAccepted, setCommissionAccepted] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
@@ -144,6 +145,11 @@ function Register() {
     event.preventDefault()
     setError('')
     setMessage('')
+
+    if (currentRole === 'specialist' && !commissionAccepted) {
+      setError('يرجى الموافقة على سياسة عمولة منصة ونس قبل إرسال الطلب.')
+      return
+    }
 
     const fileError = validateFile(idCard, 'بطاقة الهوية') || validateFile(license, 'الترخيص المهني')
     if (fileError) {
@@ -340,6 +346,26 @@ function Register() {
                   <strong className="mb-1 block text-[12px] text-wanas-plum">الوثيقتان مطلوبتان</strong>
                   <p>الصيغ المقبولة: JPG أو JPEG أو PNG أو PDF. الحد الأقصى لحجم كل وثيقة خمسة ميغابايت.</p>
                 </div>
+                {currentRole === 'specialist' && (
+                  <div className="mb-[18px] rounded-lg border border-wanas-lavender bg-white px-3.5 py-3 text-[12px] leading-6 text-wanas-ink">
+                    <strong className="mb-1 block text-[13px] text-wanas-plum">سياسة عمولة منصة ونس</strong>
+                    <p>تحصل منصة ونس على عمولة بنسبة 15% من قيمة كل حجز مدفوع، ويستحق الأخصائي 85% من قيمة الحجز.</p>
+                    <label className="mt-3 flex cursor-pointer items-start gap-2 text-[12px] font-semibold text-wanas-plum">
+                      <input
+                        className="mt-1 size-4 shrink-0 accent-wanas-plum"
+                        type="checkbox"
+                        checked={commissionAccepted}
+                        onChange={(event) => setCommissionAccepted(event.target.checked)}
+                      />
+                      <span>أقر بأنني قرأت سياسة عمولة منصة ونس وأوافق عليها.</span>
+                    </label>
+                    {!commissionAccepted && (
+                      <p className="mt-2 text-[11px] text-wanas-muted" role="status">
+                        يجب الموافقة على السياسة قبل إرسال الطلب.
+                      </p>
+                    )}
+                  </div>
+                )}
                 <form className="flex flex-col gap-[15px]" onSubmit={uploadDocuments}>
                   <label className={labelClassName}>
                     بطاقة الهوية

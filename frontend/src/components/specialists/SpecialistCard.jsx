@@ -4,7 +4,10 @@ import { Link } from 'react-router-dom'
 function SpecialistCard({ specialist }) {
   const [imageFailed, setImageFailed] = useState(false)
   const name = specialist.user?.name || 'مختص'
-  const image = specialist.user?.profileImageUrl
+  const profileImageUrl = specialist.user?.profileImageUrl
+  const imagePath = typeof profileImageUrl === 'string' ? profileImageUrl.split('?')[0] : ''
+  const isHeroImage = imagePath === '/images/hero-support.jpg' || imagePath.endsWith('/images/hero-support.jpg')
+  const image = isHeroImage ? '' : profileImageUrl
   const nameParts = name.trim().split(/\s+/)
   let initials = ''
 

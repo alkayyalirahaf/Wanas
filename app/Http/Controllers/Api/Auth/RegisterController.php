@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Auth\Events\Registered;
+use Illuminate\Support\Facades\Auth;
 
 
 class RegisterController extends Controller
@@ -46,11 +47,11 @@ class RegisterController extends Controller
         // Send email verification notification
         event(new Registered($user));
 
-        $token = $user->createToken('auth-token')->plainTextToken;
+        Auth::guard('web')->login($user);
+        $request->session()->regenerate();
 
         return response()->json([
             'message' => 'Registration successful.',
-            'token' => $token,
             'user' => [
                 'id' => $user->id,
                 'name' => $user->name,

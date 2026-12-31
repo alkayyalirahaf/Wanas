@@ -7,13 +7,21 @@ use Illuminate\Http\Request;
 use App\Models\Group;
 use App\Models\Membership;
 use App\Models\Event;
+use App\Support\ArabicSearch;
+use App\Support\GroupTopics;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Facades\DB;
 
 class GroupController extends Controller
 {
     public function index(Request $request)
     {
+        $request->validate([
+            'search' => ['nullable', 'string', 'max:150'],
+            'topic' => ['nullable', 'string', 'max:150'],
+            'type' => ['nullable', 'in:public,private'],
+        ]);
         $userId = $request->user('sanctum')?->id;
 
         $query = Group::where('status', 'Active')
@@ -35,19 +43,29 @@ class GroupController extends Controller
             $query->selectRaw('NULL as current_user_membership_status');
         }
 
-        // Search by group title or description.
+        // Search titles, descriptions and topic labels.
         if ($request->filled('search')) {
             $search = $request->search;
 
             $query->where(function ($q) use ($search) {
-                $q->where('title', 'like', "%{$search}%")
-                    ->orWhere('description', 'like', "%{$search}%");
+                $q->whereRaw(...ArabicSearch::specialtyContains('groups.title', $search))
+                    ->orWhereRaw(...ArabicSearch::specialtyContains('groups.description', $search))
+                    ->orWhereRaw(...ArabicSearch::specialtyContains('groups.topic', $search))
+                    ->orWhereIn('topic', GroupTopics::matching($search));
             });
         }
 
         // Filter by topic.
         if ($request->filled('topic')) {
-            $query->where('topic', $request->topic);
+            $query->where(function ($q) use ($request) {
+                $q->where('topic', $request->topic)
+                    ->orWhereRaw(...ArabicSearch::specialtyContains('groups.topic', $request->topic))
+                    ->orWhereIn('topic', GroupTopics::matching($request->topic));
+            });
+        }
+
+        if ($request->filled('type')) {
+            $query->where('isPrivate', $request->type === 'private');
         }
 
         $groups = $query->latest()->paginate(10);
@@ -108,14 +126,21 @@ class GroupController extends Controller
             ->where('status', 'Published')
             ->where('startsAt', '>', now())
             ->with('host:id,name')
+            ->withCount('attendees')
             ->orderBy('startsAt')
             ->get();
+
+        $registeredIds = $userId === null ? [] : \App\Models\EventAttendee::where('userId', $userId)
+            ->whereIn('eventId', $events->pluck('id'))->pluck('eventId')->all();
+        $events->each(fn ($event) => $event->setAttribute('isRegistered', $userId === null ? null : in_array($event->id, $registeredIds)));
 
         return response()->json(['status' => 'success', 'data' => $events]);
     }
 
     public function membership(Request $request, $id): JsonResponse
     {
+        abort_unless(in_array($request->user()->role, ['member', 'facilitator'], true), 403);
+
         $membership = Membership::query()
             ->where('groupId', $id)
             ->where('userId', $request->user()->id)
@@ -209,18 +234,28 @@ class GroupController extends Controller
 
     public function leaveGroup($id)
     {
-        $membership = Membership::where('userId', auth()->id())
-            ->where('groupId', $id)
-            ->where('status', 'Active')
-            ->firstOrFail();
+        return DB::transaction(function () use ($id) {
+            $group = Group::where('status', 'Active')->lockForUpdate()->findOrFail($id);
 
-        $membership->update([
-            'status' => 'Left',
-        ]);
+            // The current group model has one responsible facilitator, its owner.
+            if ((int) $group->ownerId === (int) auth()->id()) {
+                return response()->json([
+                    'message' => 'لا يمكن للميسّر المسؤول مغادرة المجموعة. يمكنك أرشفتها من لوحة الميسّر.',
+                ], 409);
+            }
 
-        return response()->json([
-            'message' => 'You have left the group successfully.',
-        ]);
+            $membership = Membership::where('userId', auth()->id())
+                ->where('groupId', $group->id)
+                ->where('status', 'Active')
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $membership->update(['status' => 'Left']);
+
+            return response()->json([
+                'message' => 'You have left the group successfully.',
+            ]);
+        });
     }
 
 }

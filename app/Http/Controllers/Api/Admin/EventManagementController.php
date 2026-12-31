@@ -72,12 +72,24 @@ class EventManagementController extends Controller
                 'host:id,name,email,role',
                 'group:id,title',
                 'deletedByAdmin:id,name',
+                'attendees.user:id,name,email',
             ])
             ->findOrFail($event);
 
+        $attendees = $event->attendees
+            ->filter(fn ($attendee) => $attendee->user !== null)
+            ->values();
+
         return response()->json([
             'status' => 'success',
-            'data' => $event,
+            'data' => array_merge($event->toArray(), [
+                'attendees_count' => $attendees->count(),
+                'attendees' => $attendees->map(fn ($attendee) => [
+                    'id' => $attendee->user?->id,
+                    'name' => $attendee->user?->name,
+                    'email' => $attendee->user?->email,
+                ])->values(),
+            ]),
         ]);
     }
 

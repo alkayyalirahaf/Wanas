@@ -3,8 +3,12 @@ import { Link } from 'react-router-dom'
 import api from '../../services/axios.js'
 
 function SpecialistCard({ specialist }) {
+  const [imageFailed, setImageFailed] = useState(false)
   const name = specialist.user?.name || specialist.name || 'أخصائي'
-  const image = specialist.profileImageUrl || specialist.imageUrl || specialist.user?.profileImageUrl
+  const profileImageUrl = specialist.user?.profileImageUrl
+  const imagePath = typeof profileImageUrl === 'string' ? profileImageUrl.split('?')[0] : ''
+  const isHeroImage = imagePath === '/images/hero-support.jpg' || imagePath.endsWith('/images/hero-support.jpg')
+  const image = isHeroImage ? '' : profileImageUrl
   const initials = name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('') || 'و'
 
   let price = 'السعر عند التواصل'
@@ -22,12 +26,13 @@ function SpecialistCard({ specialist }) {
       <div className="flex min-h-[118px] items-center justify-between bg-[#f2ece4] px-[21px] py-[19px] max-[480px]:min-h-[98px]">
         <div className="relative grid h-[76px] w-[76px] place-items-center overflow-hidden rounded-full border-[3px] border-[#fffdf9] bg-wanas-lavender text-[23px] font-bold text-wanas-plum">
           {initials}
-          {image && (
-            <img className="absolute inset-0 h-full w-full object-cover"
+          {image && !imageFailed && (
+            <img
+              className="absolute inset-0 h-full w-full object-cover"
               src={image}
               alt={name}
               loading="lazy"
-              onError={(event) => event.currentTarget.remove()}
+              onError={() => setImageFailed(true)}
             />
           )}
         </div>
@@ -87,7 +92,6 @@ function SpecialistsSection() {
     <section className="border-b border-wanas-line pt-[77px] pb-[83px] scroll-mt-[25px] max-[720px]:pt-[58px] max-[720px]:pb-[62px]" id="specialists">
       <div className="mb-[30px] flex items-end justify-between gap-[28px] max-[720px]:mb-[22px]">
         <div className="max-w-[700px]">
-          <span className="text-[13px] font-bold text-wanas-coral">دعم مهني موثوق</span>
           <h2 className="mt-[8px] mb-[7px] text-[clamp(28px,3.6vw,41px)] leading-[1.45] font-extrabold text-wanas-plum max-[720px]:text-[clamp(27px,7vw,36px)] max-[480px]:text-[27px]">أخصائيون يبدؤون معك <em className="text-wanas-coral not-italic">من الإصغاء</em></h2>
           <p className="m-0 text-[14px] leading-[1.8] text-wanas-muted">تعرّف على مختصين معتمدين، واختر المساحة المهنية التي تناسبك.</p>
         </div>

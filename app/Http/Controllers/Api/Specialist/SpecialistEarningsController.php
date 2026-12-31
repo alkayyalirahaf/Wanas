@@ -3,8 +3,8 @@
 namespace App\Http\Controllers\Api\Specialist;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
 use App\Models\Payment;
+use Illuminate\Http\Request;
 
 class SpecialistEarningsController extends Controller
 {
@@ -14,92 +14,93 @@ class SpecialistEarningsController extends Controller
 
         if (!$specialist) {
             return response()->json([
-                'message' => 'Specialist profile not found.'
+                'message' => 'Specialist profile not found.',
             ], 404);
         }
 
-        // Get successful payments for this specialist
-        $successfulPayments = Payment::where('status', 'succeeded')
-            ->whereHas('booking', function ($query) use ($specialist) {
-                $query->where('specialistId', $specialist->id);
-            });
+        $payments = $this->successfulPaymentsFor($specialist->id)->get(['amount']);
+        $totals = [
+            'grossCollected' => 0,
+            'platformCommission' => 0,
+            'specialistShare' => 0,
+        ];
 
-        // Total money collected from members
-        $totalCollected = (clone $successfulPayments)->sum('amount');
-
-        // Get bookings that have successful payments
-        $paidBookings = $specialist->bookings()
-            ->whereHas('payments', function ($query) {
-                $query->where('status', 'succeeded');
-            });
-
-        // Specialist's net earnings after platform commission
-        $totalEarnings = (clone $paidBookings)->sum('providerAmount');
-
-        // Total platform commission
-        $totalCommission = (clone $paidBookings)->sum('platformCommission');
+        foreach ($payments as $payment) {
+            $allocation = $this->calculateAllocation($payment->amount);
+            $totals['grossCollected'] += $allocation['amountCents'];
+            $totals['platformCommission'] += $allocation['commissionCents'];
+            $totals['specialistShare'] += $allocation['specialistShareCents'];
+        }
 
         return response()->json([
             'status' => 'success',
             'data' => [
-                'totalCollected' => $totalCollected,
-                'totalEarnings' => $totalEarnings,
-                'totalCommission' => $totalCommission,
-                'paidBookingsCount' => (clone $paidBookings)->count(),
-            ]
+                'grossCollected' => $totals['grossCollected'] / 100,
+                'platformCommission' => $totals['platformCommission'] / 100,
+                'specialistShare' => $totals['specialistShare'] / 100,
+            ],
         ], 200);
     }
 
     public function index(Request $request)
     {
         $filters = $request->validate([
-            'search' => ['nullable', 'string', 'max:100'],
-            'status' => ['nullable', 'in:pending,succeeded,failed,refunded'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:50'],
+            'page' => ['nullable', 'integer', 'min:1'],
         ]);
 
         $specialist = $request->user()->specialistProfile;
 
         if (!$specialist) {
             return response()->json([
-                'message' => 'Specialist profile not found.'
+                'message' => 'Specialist profile not found.',
             ], 404);
         }
 
-        $query = Payment::whereHas('booking', function ($query) use ($specialist) {
-            $query->where('specialistId', $specialist->id);
-        })->with([
-                    'booking.user:id,name,email',
-                ]);
-
-        if (!empty($filters['search'])) {
-            $search = $filters['search'];
-
-            $query->where(function ($query) use ($search) {
-                if (is_numeric($search)) {
-                    $query->orWhere('bookingId', $search);
-                }
-
-                $query->orWhereHas('booking.user', function ($query) use ($search) {
-                    $query->where('name', 'like', "%{$search}%")
-                        ->orWhere('email', 'like', "%{$search}%");
-                });
-            });
-        }
-
-        if (!empty($filters['status'])) {
-            $query->where('status', $filters['status']);
-        }
-
-        $perPage = $filters['per_page'] ?? 10;
-
-        $payments = $query->latest()
-            ->paginate($perPage)
+        $payments = $this->successfulPaymentsFor($specialist->id)
+            ->with(['booking:id,specialistId,startsAt'])
+            ->select(['id', 'bookingId', 'amount', 'status'])
+            ->orderByDesc('id')
+            ->paginate($filters['per_page'] ?? 10)
             ->appends($request->query());
+
+        $payments->setCollection($payments->getCollection()->map(function (Payment $payment) {
+            $allocation = $this->calculateAllocation($payment->amount);
+
+            return [
+                'bookingId' => $payment->bookingId,
+                'amount' => $allocation['amountCents'] / 100,
+                'platformCommission' => $allocation['commissionCents'] / 100,
+                'specialistShare' => $allocation['specialistShareCents'] / 100,
+                'status' => $payment->status,
+                'appointmentDate' => $payment->booking?->startsAt?->toISOString(),
+            ];
+        }));
 
         return response()->json([
             'status' => 'success',
             'data' => $payments,
         ], 200);
+    }
+
+    private function calculateAllocation(string|float $amount): array
+    {
+        $amountCents = (int) round((float) $amount * 100, 0, PHP_ROUND_HALF_UP);
+        $commissionCents = (int) round($amountCents * 0.15, 0, PHP_ROUND_HALF_UP);
+
+        return [
+            'amountCents' => $amountCents,
+            'commissionCents' => $commissionCents,
+            'specialistShareCents' => $amountCents - $commissionCents,
+        ];
+    }
+
+    private function successfulPaymentsFor(int $specialistId)
+    {
+        return Payment::query()
+            ->where('status', 'succeeded')
+            ->whereHas('booking', function ($query) use ($specialistId) {
+                $query->where('specialistId', $specialistId);
+            });
     }
 }

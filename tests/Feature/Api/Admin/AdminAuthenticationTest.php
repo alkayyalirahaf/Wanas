@@ -6,14 +6,25 @@ use App\Models\User;
 
 class AdminAuthenticationTest extends AdminApiTestCase
 {
-    public function test_active_admin_can_log_in_and_receive_a_sanctum_token(): void
+    public function test_active_admin_can_log_in_and_access_admin_session_endpoint_without_a_token(): void
     {
-        $response = $this->postJson('/api/admin/login', [
+        $response = $this->withHeader('Origin', 'http://localhost:5173')->postJson('/api/admin/login', [
             'email' => $this->admin->email,
             'password' => 'password',
         ]);
 
-        $response->assertOk()->assertJsonPath('admin.role', 'admin')->assertJsonStructure(['token']);
+        $response->assertOk()
+            ->assertJsonPath('admin.role', 'admin')
+            ->assertJsonMissingPath('token');
+
+        $sessionCookie = $response->getCookie(config('session.cookie'));
+        $this->assertNotNull($sessionCookie);
+
+        $this->withCookie($sessionCookie->getName(), $sessionCookie->getValue())
+            ->getJson('/api/admin/me')
+            ->assertOk()
+            ->assertJsonPath('admin.id', $this->admin->id)
+            ->assertJsonPath('admin.role', 'admin');
     }
 
     public function test_invalid_credentials_and_non_active_or_non_admin_accounts_cannot_log_in(): void
@@ -34,12 +45,35 @@ class AdminAuthenticationTest extends AdminApiTestCase
             ->assertJsonValidationErrors(['email', 'password']);
     }
 
-    public function test_active_admin_can_logout_using_issued_token(): void
+    public function test_unauthenticated_users_cannot_access_protected_admin_endpoints(): void
     {
-        $login = $this->postJson('/api/admin/login', ['email' => $this->admin->email, 'password' => 'password']);
-        $token = $login->json('token');
+        $this->getJson('/api/admin/me')->assertUnauthorized();
+        $this->getJson('/api/admin/stats')->assertUnauthorized();
+    }
 
-        $this->withToken($token)->postJson('/api/admin/logout')->assertOk();
-        $this->assertDatabaseMissing('personal_access_tokens', ['tokenable_id' => $this->admin->id]);
+    public function test_active_admin_can_log_out_and_the_session_is_invalidated(): void
+    {
+        $login = $this->withHeader('Origin', 'http://localhost:5173')->postJson('/api/admin/login', [
+            'email' => $this->admin->email,
+            'password' => 'password',
+        ]);
+        $sessionCookie = $login->getCookie(config('session.cookie'));
+        $this->assertNotNull($sessionCookie);
+
+        $this->withCookie($sessionCookie->getName(), $sessionCookie->getValue())
+            ->getJson('/api/admin/me')
+            ->assertOk();
+
+        $logout = $this->withCookie($sessionCookie->getName(), $sessionCookie->getValue())
+            ->postJson('/api/admin/logout');
+        $logout->assertOk();
+        $this->assertGuest('web');
+
+        $loggedOutSessionCookie = $logout->getCookie(config('session.cookie'));
+        if ($loggedOutSessionCookie) {
+            $this->withCookie($loggedOutSessionCookie->getName(), $loggedOutSessionCookie->getValue());
+        }
+
+        $this->getJson('/api/admin/me')->assertUnauthorized();
     }
 }

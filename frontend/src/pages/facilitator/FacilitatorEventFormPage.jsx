@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import FacilitatorLayout from '../../components/layout/FacilitatorLayout.jsx'
 import api from '../../services/axios.js'
+import GregorianDateTimeField from '../../components/events/GregorianDateTimeField.jsx'
+import { earliestEndInput, fromAmmanInput, toAmmanInput } from '../../utils/ammanDateTime.js'
 
 const emptyEventForm = {
   groupId: '',
@@ -15,14 +17,8 @@ const emptyEventForm = {
   coverImageUrl: '',
 }
 
-function toLocalDateTime(value) {
-  if (!value) return ''
-
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return ''
-
-  const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000)
-  return localDate.toISOString().slice(0, 16)
+function nextAvailableMinute() {
+  return toAmmanInput((Math.floor(Date.now() / 60000) + 1) * 60000)
 }
 
 function FacilitatorEventFormPage({ mode }) {
@@ -38,6 +34,38 @@ function FacilitatorEventFormPage({ mode }) {
   const [error, setError] = useState('')
   const [formError, setFormError] = useState('')
   const [fieldErrors, setFieldErrors] = useState({})
+  const [earliestStart, setEarliestStart] = useState(nextAvailableMinute)
+  const [coverImage, setCoverImage] = useState(null)
+  const [previewUrl, setPreviewUrl] = useState('')
+  const previewRef = useRef('')
+
+  useEffect(() => () => {
+    if (previewRef.current) URL.revokeObjectURL(previewRef.current)
+  }, [])
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setEarliestStart(nextAvailableMinute()), 1000)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  function changeCoverImage(eventChange) {
+    const file = eventChange.target.files?.[0] || null
+    if (previewRef.current) URL.revokeObjectURL(previewRef.current)
+    previewRef.current = ''
+    setPreviewUrl('')
+    setCoverImage(null)
+    setFieldErrors((current) => ({ ...current, coverImage: '' }))
+    if (!file) return
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      eventChange.target.value = ''
+      setFieldErrors((current) => ({ ...current, coverImage: 'اختر صورة JPG أو PNG أو WebP بحجم لا يتجاوز 5 ميغابايت.' }))
+      return
+    }
+    const url = URL.createObjectURL(file)
+    previewRef.current = url
+    setPreviewUrl(url)
+    setCoverImage(file)
+  }
 
   useEffect(() => {
     if (isEditing) return undefined
@@ -102,8 +130,8 @@ function FacilitatorEventFormPage({ mode }) {
           locationType: currentEvent.locationType || 'online',
           locationDetails: currentEvent.locationDetails || '',
           capacity: String(currentEvent.capacity ?? ''),
-          startsAt: toLocalDateTime(currentEvent.startsAt),
-          endsAt: toLocalDateTime(currentEvent.endsAt),
+          startsAt: toAmmanInput(currentEvent.startsAt),
+          endsAt: toAmmanInput(currentEvent.endsAt),
           coverImageUrl: currentEvent.coverImageUrl || '',
         })
       } catch (requestError) {
@@ -125,6 +153,22 @@ function FacilitatorEventFormPage({ mode }) {
     setForm({ ...form, [eventChange.target.name]: eventChange.target.value })
   }
 
+  function changeStart(value) {
+    const minimumEnd = earliestEndInput(value, nextAvailableMinute())
+    const resetEnd = Boolean(form.endsAt && (!value || form.endsAt < minimumEnd))
+    setForm((current) => ({ ...current, startsAt: value, endsAt: resetEnd ? '' : current.endsAt }))
+    setFieldErrors((current) => ({
+      ...current,
+      startsAt: '',
+      endsAt: resetEnd ? 'تغير موعد البداية. اختر موعد نهاية بعده.' : '',
+    }))
+  }
+
+  function changeEnd(value) {
+    setForm((current) => ({ ...current, endsAt: value }))
+    setFieldErrors((current) => ({ ...current, endsAt: '' }))
+  }
+
   function validateForm() {
     const nextErrors = {}
 
@@ -142,8 +186,8 @@ function FacilitatorEventFormPage({ mode }) {
       nextErrors.capacity = `لا يمكن أن تقل السعة عن عدد الحضور الحالي (${event.attendees_count}).`
     }
 
-    const startTime = new Date(form.startsAt).getTime()
-    const endTime = new Date(form.endsAt).getTime()
+    const startTime = fromAmmanInput(form.startsAt)
+    const endTime = fromAmmanInput(form.endsAt)
 
     if (!form.startsAt || Number.isNaN(startTime)) {
       nextErrors.startsAt = 'موعد البداية مطلوب.'
@@ -169,22 +213,25 @@ function FacilitatorEventFormPage({ mode }) {
     if (!validateForm()) return
 
     setSubmitLoading(true)
-    const payload = {
+    const values = {
       title: form.title,
       description: form.description,
       locationType: form.locationType,
       locationDetails: form.locationDetails,
       capacity: Number(form.capacity),
-      startsAt: form.startsAt,
-      endsAt: form.endsAt,
-      coverImageUrl: form.coverImageUrl,
+      startsAt: new Date(fromAmmanInput(form.startsAt)).toISOString(),
+      endsAt: new Date(fromAmmanInput(form.endsAt)).toISOString(),
     }
 
-    if (!isEditing) payload.groupId = Number(form.groupId)
+    if (!isEditing) values.groupId = Number(form.groupId)
+    const payload = new FormData()
+    Object.entries(values).forEach(([key, value]) => payload.append(key, String(value)))
+    if (coverImage) payload.append('coverImage', coverImage)
+    if (isEditing) payload.append('_method', 'PATCH')
 
     try {
       if (isEditing) {
-        await api.patch(`/facilitator/events/${id}`, payload)
+        await api.post(`/facilitator/events/${id}`, payload)
         navigate(`/facilitator/events/${id}`, { replace: true, state: { message: 'تم تحديث الفعالية بنجاح.' } })
       } else {
         const response = await api.post('/facilitator/events', payload)
@@ -212,6 +259,9 @@ function FacilitatorEventFormPage({ mode }) {
       setSubmitLoading(false)
     }
   }
+
+  const earliestEnd = earliestEndInput(form.startsAt, earliestStart)
+  const startReady = Boolean(form.startsAt && form.startsAt >= earliestStart)
 
   return (
     <FacilitatorLayout>
@@ -264,20 +314,14 @@ function FacilitatorEventFormPage({ mode }) {
                 <input className="mt-2 w-full rounded-xl border border-wanas-line bg-white px-4 py-3 font-normal text-wanas-ink" type="number" name="capacity" value={form.capacity} onChange={changeField} min={isEditing ? Math.max(1, Number(event?.attendees_count || 0)) : 1} step="1" required />
                 {fieldErrors.capacity && <span className="mt-1 block text-xs text-red-700" role="alert">{fieldErrors.capacity}</span>}
               </label>
+              <GregorianDateTimeField label="بداية الفعالية" value={form.startsAt} minDate={earliestStart.slice(0, 10)} minTime={earliestStart.slice(11)} onChange={changeStart} error={fieldErrors.startsAt} />
+              <GregorianDateTimeField label="نهاية الفعالية" value={form.endsAt} minDate={earliestEnd.slice(0, 10)} minTime={earliestEnd.slice(11)} onChange={changeEnd} error={fieldErrors.endsAt} disabled={!startReady} />
               <label className="text-sm font-semibold text-wanas-plum">
-                بداية الفعالية <span className="text-wanas-coral">*</span>
-                <input className="mt-2 w-full rounded-xl border border-wanas-line bg-white px-4 py-3 font-normal text-wanas-ink" type="datetime-local" name="startsAt" value={form.startsAt} onChange={changeField} required />
-                {fieldErrors.startsAt && <span className="mt-1 block text-xs text-red-700" role="alert">{fieldErrors.startsAt}</span>}
-              </label>
-              <label className="text-sm font-semibold text-wanas-plum">
-                نهاية الفعالية <span className="text-wanas-coral">*</span>
-                <input className="mt-2 w-full rounded-xl border border-wanas-line bg-white px-4 py-3 font-normal text-wanas-ink" type="datetime-local" name="endsAt" value={form.endsAt} onChange={changeField} required />
-                {fieldErrors.endsAt && <span className="mt-1 block text-xs text-red-700" role="alert">{fieldErrors.endsAt}</span>}
-              </label>
-              <label className="text-sm font-semibold text-wanas-plum">
-                رابط صورة الغلاف
-                <input className="mt-2 w-full rounded-xl border border-wanas-line bg-white px-4 py-3 font-normal text-wanas-ink" name="coverImageUrl" value={form.coverImageUrl} onChange={changeField} />
-                {fieldErrors.coverImageUrl && <span className="mt-1 block text-xs text-red-700" role="alert">{fieldErrors.coverImageUrl}</span>}
+                صورة الغلاف (اختياري)
+                <input className="mt-2 w-full rounded-xl border border-wanas-line bg-white px-4 py-3 font-normal text-wanas-ink" type="file" name="coverImage" accept="image/jpeg,image/png,image/webp" onChange={changeCoverImage} />
+                <span className="mt-1 block text-xs font-normal text-wanas-muted">JPG أو PNG أو WebP، حتى 5 ميغابايت.</span>
+                {(previewUrl || form.coverImageUrl) && <img className="mt-3 h-36 w-full rounded-xl object-cover" src={previewUrl || form.coverImageUrl} alt="معاينة صورة الغلاف" />}
+                {fieldErrors.coverImage && <span className="mt-1 block text-xs text-red-700" role="alert">{fieldErrors.coverImage}</span>}
               </label>
               <label className="text-sm font-semibold text-wanas-plum sm:col-span-2">
                 الوصف

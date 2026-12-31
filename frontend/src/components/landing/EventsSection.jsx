@@ -28,10 +28,7 @@ function EventCard({ event }) {
   let hostLabel = ''
   let hostName = ''
 
-  if (event.group?.title) {
-    hostLabel = 'المجموعة'
-    hostName = event.group.title
-  } else if (event.host?.name) {
+  if (!event.group?.title && event.host?.name) {
     hostLabel = 'المضيف'
     hostName = event.host.name
   }
@@ -60,6 +57,10 @@ function EventCard({ event }) {
         <div className="flex justify-between gap-[12px] border-t border-[#f0e9e0] py-[8px] text-[10px]">
           <span className="shrink-0 text-[#8a818b]">المكان</span>
           <strong className="text-left text-[10px] font-semibold text-wanas-plum">{locationDetails}</strong>
+        </div>
+        <div className="flex justify-between gap-[12px] border-t border-[#f0e9e0] py-[8px] text-[10px]">
+          <span className="shrink-0 text-[#8a818b]">المجموعة</span>
+          <strong className="text-left font-semibold text-wanas-plum">{event.group?.title || 'فعالية مستقلة'}</strong>
         </div>
         {hostName && (
           <div className="flex justify-between gap-[12px] border-t border-[#f0e9e0] py-[8px] text-[10px]">

@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use App\Models\Event;
 use App\Models\EventAttendee;
 use App\Models\Membership;
+use App\Models\Group;
 use Illuminate\Support\Facades\DB;
 class EventController extends Controller
 {
@@ -57,6 +58,7 @@ public function index(Request $request)
     $validated = $request->validate([
         'eventName' => ['nullable', 'string', 'max:200'],
         'groupName' => ['nullable', 'string', 'max:150'],
+        'groupId' => ['nullable', 'integer', 'min:1'],
         'locationType' => ['nullable', 'in:online,indoor,outdoor'],
         'location' => ['nullable', 'string', 'max:255'],
     ]);
@@ -73,6 +75,10 @@ public function index(Request $request)
         $query->whereHas('group', function ($groupQuery) use ($validated) {
             $groupQuery->where('title', 'like', '%' . $validated['groupName'] . '%');
         });
+    }
+
+    if (isset($validated['groupId'])) {
+        $query->where('groupId', $validated['groupId']);
     }
 
     // Filter by location type.
@@ -96,6 +102,14 @@ public function index(Request $request)
 
     return response()->json($events);
 }
+
+    public function groups()
+    {
+        return response()->json([
+            'data' => Group::where('status', 'Active')
+                ->orderBy('title')->get(['id', 'title']),
+        ]);
+    }
 
 
 

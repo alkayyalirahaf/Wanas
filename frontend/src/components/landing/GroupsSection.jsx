@@ -7,6 +7,11 @@ const topics = {
   'cancer-caregivers': 'مقدمو رعاية مرضى السرطان',
   'fertility-ivf': 'الخصوبة وأطفال الأنابيب',
   'addiction-recovery': 'التعافي من الإدمان',
+  'stress-management': 'إدارة التوتر',
+  'communication-skills': 'مهارات التواصل',
+  'work-life-balance': 'التوازن بين العمل والحياة',
+  'reading-mindfulness': 'القراءة والتأمل',
+  'peer-support': 'الدعم وتبادل الخبرات',
 }
 
 function GroupCard({ group }) {
@@ -74,7 +79,7 @@ function GroupsSection() {
       <div className="mb-[30px] flex items-end justify-between gap-[28px] max-[720px]:mb-[22px]">
         <div className="max-w-[700px]">
           <span className="text-[13px] font-bold text-wanas-coral">مجتمع يساندك</span>
-          <h2 className="mt-[8px] mb-[7px] text-[clamp(28px,3.6vw,41px)] leading-[1.45] font-extrabold text-wanas-plum max-[720px]:text-[clamp(27px,7vw,36px)] max-[480px]:text-[27px]">في القروب، <em className="text-wanas-coral not-italic">نجد الونس.</em></h2>
+          <h2 className="mt-[8px] mb-[7px] text-[clamp(28px,3.6vw,41px)] leading-[1.45] font-extrabold text-wanas-plum max-[720px]:text-[clamp(27px,7vw,36px)] max-[480px]:text-[27px]">في المجموعات، <em className="text-wanas-coral not-italic">نجد الونس.</em></h2>
           <p className="m-0 text-[14px] leading-[1.8] text-wanas-muted">مساحات عامة تجمع أشخاصاً يتبادلون الخبرة والمساندة باحترام.</p>
         </div>
         <span className="max-w-[185px] border-s-2 border-wanas-coral ps-[14px] text-[11px] leading-[1.8] text-[#837a84] max-[1000px]:hidden">تجارب مختلفة، وشعور مشترك بالانتماء</span>

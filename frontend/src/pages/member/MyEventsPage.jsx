@@ -138,7 +138,7 @@ function MyEventsPage() {
                             <div><dt className="inline font-semibold text-wanas-plum">التاريخ والوقت: </dt><dd className="inline">{formatDate(event.startsAt)}</dd></div>
                             <div><dt className="inline font-semibold text-wanas-plum">المكان: </dt><dd className="inline">{location}</dd></div>
                             {event.locationType && <div><dt className="inline font-semibold text-wanas-plum">نوع الفعالية: </dt><dd className="inline">{locationLabels[event.locationType] || event.locationType}</dd></div>}
-                            {organizer && <div><dt className="inline font-semibold text-wanas-plum">الجهة المنظمة: </dt><dd className="inline">{organizer}</dd></div>}
+                            {organizer && <div><dt className="inline font-semibold text-wanas-plum">{event.group?.title ? 'المجموعة: ' : 'المضيف: '}</dt><dd className="inline">{organizer}</dd></div>}
                             {registration.joinedAt && <div><dt className="inline font-semibold text-wanas-plum">تاريخ التسجيل: </dt><dd className="inline">{formatDate(registration.joinedAt)}</dd></div>}
                           </dl>
                           <span className="mt-5 flex items-center justify-between border-t border-wanas-line pt-3 font-bold text-wanas-plum">عرض التفاصيل <span aria-hidden="true">←</span></span>
@@ -177,7 +177,7 @@ function MyEventsPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#241A28]/55 p-4" role="presentation" onMouseDown={(clickEvent) => { if (clickEvent.target === clickEvent.currentTarget && !withdrawLoading) setRegistrationToWithdraw(null) }}>
           <section className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl" role="alertdialog" aria-modal="true" aria-labelledby="withdraw-event-title" aria-describedby="withdraw-event-description">
             <h2 id="withdraw-event-title" className="text-xl font-bold text-wanas-plum">تأكيد إلغاء التسجيل</h2>
-            <p id="withdraw-event-description" className="mt-3 leading-7 text-wanas-muted">هل تريد إلغاء تسجيلك في «{registrationToWithdraw.title}»؟ سيُلغى تسجيل حسابك فقط، ولن تُحذف الفعالية.</p>
+            <p id="withdraw-event-description" className="mt-3 leading-7 text-wanas-muted">هل تريد إلغاء تسجيلك في «{registrationToWithdraw.title}»</p>
             {withdrawError && <p className="mt-4 rounded-xl bg-[#FFF4F1] p-3 leading-6 text-[#8F433C]" role="alert">{withdrawError}</p>}
             <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row">
               <button className="flex-1 rounded-xl border border-wanas-beige px-4 py-3 font-bold disabled:opacity-60" type="button" disabled={withdrawLoading} onClick={() => setRegistrationToWithdraw(null)}>العودة</button>

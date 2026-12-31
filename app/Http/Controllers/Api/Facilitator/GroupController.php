@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api\Facilitator;
 use App\Http\Controllers\Controller;
 use App\Models\Group;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Throwable;
 
 class GroupController extends Controller
 {
@@ -15,13 +17,33 @@ class GroupController extends Controller
             'topic' => ['nullable', 'string', 'max:50'],
             'description' => ['nullable', 'string'],
             'coverImageUrl' => ['nullable', 'string', 'max:255'],
+            'coverImage' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'isPrivate' => ['required', 'boolean'],
         ]);
 
-        $group = Group::create([
-            ...$validated,
-            'ownerId' => auth()->id(),
-        ]);
+        $image = $validated['coverImage'] ?? null;
+        unset($validated['coverImage']);
+        $path = null;
+
+        try {
+            if ($image) {
+                $path = $image->store('group-covers', 'public');
+                if (!$path) {
+                    throw new \RuntimeException('Unable to store group cover image.');
+                }
+                $validated['coverImageUrl'] = $request->getSchemeAndHttpHost() . '/storage/' . $path;
+            }
+
+            $group = Group::create([
+                ...$validated,
+                'ownerId' => auth()->id(),
+            ]);
+        } catch (Throwable $exception) {
+            if ($path) {
+                Storage::disk('public')->delete($path);
+            }
+            throw $exception;
+        }
 
         return response()->json([
             'message' => 'Group created successfully.',
