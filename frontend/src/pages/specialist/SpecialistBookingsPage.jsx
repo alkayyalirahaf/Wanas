@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import SpecialistLayout from '../../components/layout/SpecialistLayout.jsx'
 import api from '../../services/axios.js'
+import { getConsultationModeLabel } from '../../components/specialists/consultationModes.js'
 
 const statusLabels = {
   Confirmed: 'مؤكد',
@@ -168,6 +169,7 @@ function SpecialistBookingsPage() {
                   {booking.user?.email && <p className="mt-2 break-all text-sm text-wanas-muted" dir="ltr">{booking.user.email}</p>}
 
                   <dl className="mt-4 grid gap-3 sm:grid-cols-2">
+                    <div className="rounded-xl bg-wanas-cream p-3"><dt className="text-xs text-wanas-muted">نوع الاستشارة</dt><dd className="mt-1 text-sm font-semibold">{getConsultationModeLabel(booking.consultationMode)}</dd></div>
                     <div className="rounded-xl bg-wanas-cream p-3">
                       <dt className="text-xs text-wanas-muted">بداية الموعد</dt>
                       <dd className="mt-1 text-sm font-semibold">{formatBookingDate(startTime)}</dd>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import SpecialistLayout from '../../components/layout/SpecialistLayout.jsx'
 import api from '../../services/axios.js'
+import { getConsultationModeLabel } from '../../components/specialists/consultationModes.js'
 
 const statusLabels = {
   Confirmed: 'مؤكد',
@@ -171,6 +172,7 @@ function SpecialistBookingDetailsPage() {
             <section className="mt-5 rounded-2xl border border-wanas-line bg-white p-5 sm:p-7">
               <h2 className="text-xl font-bold text-wanas-plum">معلومات العضو والموعد</h2>
               <dl className="mt-4 grid gap-3 sm:grid-cols-2">
+                <div className="rounded-xl bg-wanas-cream p-4"><dt className="text-sm text-wanas-muted">نوع الاستشارة</dt><dd className="mt-1 font-semibold">{getConsultationModeLabel(booking.consultationMode)}</dd></div>
                 <div className="rounded-xl bg-wanas-cream p-4">
                   <dt className="text-sm text-wanas-muted">اسم العضو</dt>
                   <dd className="mt-1 font-semibold">{booking.user?.name || 'غير متاح'}</dd>

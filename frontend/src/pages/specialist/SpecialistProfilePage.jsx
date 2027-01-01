@@ -8,6 +8,8 @@ const emptyProfile = {
   price: '',
   city: '',
   address: '',
+  supportsClinic: true,
+  supportsOnline: false,
 }
 
 const statusLabels = {
@@ -23,6 +25,8 @@ function getProfileValues(specialist) {
     price: specialist.price ?? '',
     city: specialist.city || '',
     address: specialist.address || '',
+    supportsClinic: specialist.supportsClinic ?? true,
+    supportsOnline: specialist.supportsOnline ?? false,
   }
 }
 
@@ -81,9 +85,9 @@ function SpecialistProfilePage() {
   }, [retryCount, refreshCount])
 
   function changeField(event) {
-    const { name, value } = event.target
-    setFormValues({ ...formValues, [name]: value })
-    setFieldErrors({ ...fieldErrors, [name]: '' })
+    const { name, value, type, checked } = event.target
+    setFormValues({ ...formValues, [name]: type === 'checkbox' ? checked : value })
+    setFieldErrors({ ...fieldErrors, [name]: '', ...(type === 'checkbox' ? { supportsClinic: '', supportsOnline: '', address: '' } : {}) })
     setSaveError('')
     setSuccessMessage('')
   }
@@ -99,7 +103,8 @@ function SpecialistProfilePage() {
       errors.price = 'أدخل سعراً رقمياً يساوي صفراً أو أكثر.'
     }
     if (!formValues.city.trim()) errors.city = 'المدينة مطلوبة.'
-    if (!formValues.address.trim()) errors.address = 'العنوان مطلوب.'
+    if (formValues.supportsClinic && !formValues.address.trim()) errors.address = 'العنوان مطلوب للاستشارات في العيادة.'
+    if (!formValues.supportsClinic && !formValues.supportsOnline) errors.supportsClinic = 'اختر نوع استشارة واحدًا على الأقل.'
 
     setFieldErrors(errors)
     return Object.keys(errors).length === 0
@@ -119,6 +124,8 @@ function SpecialistProfilePage() {
       price: Number(formValues.price),
       city: formValues.city,
       address: formValues.address,
+      supportsClinic: formValues.supportsClinic,
+      supportsOnline: formValues.supportsOnline,
     }
 
     try {
@@ -244,7 +251,7 @@ function SpecialistProfilePage() {
                     className={inputClassName}
                     name="address"
                     type="text"
-                    required
+                    required={formValues.supportsClinic}
                     maxLength={255}
                     value={formValues.address}
                     onChange={changeField}
@@ -252,6 +259,21 @@ function SpecialistProfilePage() {
                   />
                   {fieldErrors.address && <span className="mt-1 block text-xs text-red-700" role="alert">{fieldErrors.address}</span>}
                 </label>
+
+                <fieldset className="rounded-xl border border-wanas-beige p-4 sm:col-span-2">
+                  <legend className="px-2 text-sm font-semibold text-wanas-plum">أنواع الاستشارات المتاحة</legend>
+                  <div className="flex flex-wrap gap-5">
+                    <label className="flex items-center gap-2 font-semibold text-wanas-plum">
+                      <input type="checkbox" name="supportsClinic" checked={formValues.supportsClinic} onChange={changeField} className="size-4 accent-wanas-plum" />
+                      في العيادة
+                    </label>
+                    <label className="flex items-center gap-2 font-semibold text-wanas-plum">
+                      <input type="checkbox" name="supportsOnline" checked={formValues.supportsOnline} onChange={changeField} className="size-4 accent-wanas-plum" />
+                      عبر الإنترنت
+                    </label>
+                  </div>
+                  {(fieldErrors.supportsClinic || fieldErrors.supportsOnline) && <p className="mt-2 text-sm text-red-700" role="alert">{fieldErrors.supportsClinic || fieldErrors.supportsOnline}</p>}
+                </fieldset>
 
                 <label className="block text-sm font-semibold text-wanas-plum sm:col-span-2">
                   النبذة المهنية

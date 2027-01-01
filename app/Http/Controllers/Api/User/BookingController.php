@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api\User;
 use Stripe\PaymentIntent;
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
+use App\Models\Specialist;
+use Illuminate\Validation\ValidationException;
 use App\Models\SpecialistSlot;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -49,6 +51,7 @@ class BookingController extends Controller
     {
         $validated = $request->validate([
             'slot_id' => ['required', 'integer'],
+            'consultationMode' => ['sometimes', 'required', 'in:clinic,online'],
         ]);
 
         $result = DB::transaction(function () use ($request, $validated) {
@@ -65,16 +68,26 @@ class BookingController extends Controller
                 abort(422, 'This slot is in the past.');
             }
 
-            $specialist = $slot->specialist;
+            $specialist = Specialist::whereKey($slot->specialistId)->lockForUpdate()->first();
 
             if (!$specialist || $specialist->status !== 'active') {
                 abort(422, 'This specialist is not available.');
+            }
+
+            // Omitted mode preserves the legacy clinic booking contract.
+            $mode = $validated['consultationMode'] ?? 'clinic';
+            if (($mode === 'clinic' && !$specialist->supportsClinic)
+                || ($mode === 'online' && !$specialist->supportsOnline)) {
+                throw ValidationException::withMessages([
+                    'consultationMode' => 'This specialist does not support the selected consultation mode.',
+                ]);
             }
 
             $booking = Booking::create([
                 'userId' => $request->user()->id,
                 'specialistId' => $slot->specialistId,
                 'slotId' => $slot->id,
+                'consultationMode' => $mode,
                 'startsAt' => $slot->startTime,
                 'endsAt' => $slot->endTime,
                 'amount' => $specialist->price,

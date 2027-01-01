@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import PublicLayout from '../../components/layout/PublicLayout.jsx'
 import BookingReviewActions from '../../components/reviews/BookingReviewActions.jsx'
 import api from '../../services/axios.js'
+import { getConsultationModeLabel } from '../../components/specialists/consultationModes.js'
 
 const bookingStatusLabels = {
   Confirmed: 'مؤكد',
@@ -232,6 +233,7 @@ function MyBookingsPage() {
                       </div>
 
                       <dl className="mt-5 grid gap-3 sm:grid-cols-2">
+                        <div className="rounded-xl bg-wanas-cream p-4"><dt className="text-sm text-wanas-muted">نوع الاستشارة</dt><dd className="mt-1 font-semibold">{getConsultationModeLabel(booking.consultationMode)}</dd></div>
                         <div className="rounded-xl bg-wanas-cream p-4"><dt className="text-sm text-wanas-muted">الموعد</dt><dd className="mt-1 font-semibold">{formatDate(slotStart)}{formatTime(slotEnd) ? ` — ${formatTime(slotEnd)}` : ''}</dd></div>
                         <div className="rounded-xl bg-wanas-cream p-4"><dt className="text-sm text-wanas-muted">سعر الحجز</dt><dd className="mt-1 font-semibold">{formatPrice(booking.amount)}</dd></div>
                         {payment?.status && <div className="rounded-xl bg-wanas-cream p-4"><dt className="text-sm text-wanas-muted">حالة الدفع</dt><dd className="mt-1 font-semibold">{paymentStatusLabels[payment.status] || payment.status}</dd></div>}

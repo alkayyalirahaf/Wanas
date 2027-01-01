@@ -6,6 +6,7 @@ import { useSelector } from 'react-redux'
 import PublicLayout from '../components/layout/PublicLayout.jsx'
 import ReviewList from '../components/reviews/ReviewList.jsx'
 import api from '../services/axios.js'
+import { getAvailableConsultationModes, getConsultationModeLabel } from '../components/specialists/consultationModes.js'
 
 const stripePublishableKey = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY
 const stripePromise = stripePublishableKey ? loadStripe(stripePublishableKey) : null
@@ -147,7 +148,7 @@ function groupSlotsByDay(slots) {
   return days
 }
 
-function AvailableSlots({ id }) {
+function AvailableSlots({ id, specialist }) {
   const location = useLocation()
   const navigate = useNavigate()
   const auth = useSelector((state) => state.auth)
@@ -160,6 +161,9 @@ function AvailableSlots({ id }) {
   const [selectedSlot, setSelectedSlot] = useState(() => {
     return location.state?.selectedSlot ? String(location.state.selectedSlot) : ''
   })
+  const modes = getAvailableConsultationModes(specialist)
+  const [chosenMode, setChosenMode] = useState(() => location.state?.consultationMode || '')
+  const consultationMode = modes.length === 1 ? modes[0] : modes.includes(chosenMode) ? chosenMode : ''
   const [bookingLoading, setBookingLoading] = useState(false)
   const [bookingError, setBookingError] = useState('')
   const [stripeRedirect] = useState(() => {
@@ -235,6 +239,10 @@ function AvailableSlots({ id }) {
 
   async function submitBooking(slotId) {
     if (!slotId || bookingLoading) return
+    if (!consultationMode) {
+      setBookingError('اختر نوع الاستشارة أولًا.')
+      return
+    }
 
     if (!auth.initialized) {
       setBookingError('جارٍ التحقق من حالة تسجيل الدخول. حاول مرة أخرى بعد لحظات.')
@@ -248,6 +256,7 @@ function AvailableSlots({ id }) {
             pathname: location.pathname,
             state: {
               selectedSlot: String(slotId),
+              consultationMode,
             },
           },
         },
@@ -271,6 +280,7 @@ function AvailableSlots({ id }) {
     try {
       const response = await api.post('/bookings', {
         slot_id: Number(slotId),
+        consultationMode,
       })
 
       const clientSecret = response.data?.client_secret
@@ -296,6 +306,7 @@ function AvailableSlots({ id }) {
               pathname: location.pathname,
               state: {
                 selectedSlot: String(slotId),
+                consultationMode,
               },
             },
           },
@@ -303,7 +314,7 @@ function AvailableSlots({ id }) {
       } else if (requestError.response?.status === 403) {
         setBookingError('حجز الجلسات متاح لحسابات الأعضاء فقط.')
       } else if (requestError.response?.status === 422) {
-        setBookingError('لم يعد هذا الموعد متاحاً. اختر موعداً آخر من القائمة.')
+        setBookingError(requestError.response?.data?.errors?.consultationMode ? 'نوع الاستشارة المحدد غير متاح. حدّث الصفحة وحاول مرة أخرى.' : 'لم يعد هذا الموعد متاحًا. اختر موعدًا آخر من القائمة.')
         setSlotsRefreshCount((count) => count + 1)
       } else {
         setBookingError('تعذر إنشاء الحجز حالياً. يرجى المحاولة مرة أخرى.')
@@ -318,6 +329,20 @@ function AvailableSlots({ id }) {
       <h2 className="text-2xl font-bold text-wanas-plum">المواعيد المتاحة</h2>
       <p className="mt-2 leading-7 text-wanas-muted">اختر موعداً متاحاً للمتابعة إلى طلب الحجز.</p>
 
+      {showSlots && (
+        <fieldset className="mt-5 rounded-xl border border-wanas-beige p-4">
+          <legend className="px-2 text-sm font-bold text-wanas-plum">نوع الاستشارة</legend>
+          <div className="flex flex-wrap gap-3">
+            {modes.map((mode) => (
+              <label key={mode} className="flex items-center gap-2 rounded-lg border border-wanas-beige px-4 py-2 font-semibold text-wanas-plum">
+                <input type="radio" name="consultationMode" value={mode} checked={consultationMode === mode} onChange={() => { setChosenMode(mode); setBookingError('') }} disabled={bookingLoading} className="size-4 accent-wanas-plum" />
+                {getConsultationModeLabel(mode)}
+              </label>
+            ))}
+          </div>
+          {modes.length === 0 && <p className="text-sm text-wanas-muted" role="status">لا توجد أنواع استشارة متاحة حاليًا.</p>}
+        </fieldset>
+      )}
       {showSlots && loading && <p role="status" className="mt-5 rounded-xl bg-[#F8F5F1] p-5 text-center text-wanas-muted">جارٍ تحميل المواعيد…</p>}
       {showSlots && !loading && error && (
         <div role="alert" className="mt-5 rounded-xl bg-[#FFF4F1] p-4 text-[#974f48]">
@@ -398,7 +423,7 @@ function AvailableSlots({ id }) {
                     <button
                       className="w-full rounded-lg bg-[#805F7D] px-3 py-2.5 font-bold text-white transition hover:bg-wanas-plum disabled:cursor-not-allowed disabled:opacity-45"
                       type="button"
-                      disabled={!day.slots.some((slot) => String(slot.id) === selectedSlot) || bookingLoading || !auth.initialized}
+                      disabled={!day.slots.some((slot) => String(slot.id) === selectedSlot) || !consultationMode || bookingLoading || !auth.initialized}
                       onClick={() => submitBooking(selectedSlot)}
                     >
                       {!auth.initialized ? 'جارٍ التحقق…' : bookingLoading ? 'جارٍ الحجز…' : 'احجز'}
@@ -443,6 +468,7 @@ function AvailableSlots({ id }) {
           {paymentSession.booking?.id && (
             <p className="mt-2 text-wanas-muted">رقم الحجز: {paymentSession.booking.id}</p>
           )}
+          {paymentSession.booking && <p className="mt-2 font-semibold text-wanas-plum">نوع الاستشارة: {getConsultationModeLabel(paymentSession.booking.consultationMode)}</p>}
           {(paymentSession.booking?.startsAt || paymentSession.booking?.endsAt) && (
             <dl className="mt-4 grid gap-3 rounded-xl bg-white p-4 sm:grid-cols-2">
               {paymentSession.booking.startsAt && (
@@ -621,9 +647,15 @@ function SpecialistDetailsPage() {
                     <dt className="text-wanas-muted">المدينة</dt>
                     <dd className="mt-1 font-semibold text-wanas-plum">{specialist.city || 'غير محددة'}</dd>
                   </div>
+                  {specialist.supportsClinic !== false && (
+                    <div>
+                      <dt className="text-wanas-muted">العنوان</dt>
+                      <dd className="mt-1 font-semibold text-wanas-plum">{specialist.address || 'غير محدد'}</dd>
+                    </div>
+                  )}
                   <div>
-                    <dt className="text-wanas-muted">العنوان</dt>
-                    <dd className="mt-1 font-semibold text-wanas-plum">{specialist.address || 'غير محدد'}</dd>
+                    <dt className="text-wanas-muted">أنواع الاستشارات</dt>
+                    <dd className="mt-1 font-semibold text-wanas-plum">{getAvailableConsultationModes(specialist).map(getConsultationModeLabel).join('، ') || 'غير متاح'}</dd>
                   </div>
                   <div>
                     <dt className="text-wanas-muted">سعر الجلسة</dt>
@@ -631,7 +663,7 @@ function SpecialistDetailsPage() {
                   </div>
                 </dl>
               </article>
-              <AvailableSlots key={id} id={id} />
+              <AvailableSlots key={id} id={id} specialist={specialist} />
               <ReviewList key={`reviews-${id}`} endpoint={`/specialists/${id}/reviews`} allowReporting title="تقييمات الأخصائي" />
             </div>
           )}
