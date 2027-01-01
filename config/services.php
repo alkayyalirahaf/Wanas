@@ -43,6 +43,11 @@ return [
 
     ],
 
+    'stream' => [
+        'key' => env('STREAM_API_KEY'),
+        'secret' => env('STREAM_API_SECRET'),
+    ],
+
     'gemini' => [
         'api_key' => env('GEMINI_API_KEY'),
         'model' => env('GEMINI_MODEL', 'gemini-3.1-flash-lite'),

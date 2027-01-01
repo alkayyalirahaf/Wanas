@@ -34,6 +34,7 @@ use App\Http\Controllers\Api\User\AIAssistantController;
 use App\Http\Controllers\Api\User\SpecialistController;
 use App\Http\Controllers\Api\User\ReviewController;
 use App\Http\Controllers\Api\User\NotificationController;
+use App\Http\Controllers\Api\User\OnlineMeetingController;
 use App\Http\Controllers\Api\Specialist\SpecialistReviewController;
 use App\Http\Controllers\Api\Facilitator\GroupReviewController;
 use App\Http\Controllers\Api\Admin\ReviewManagementController;
@@ -199,6 +200,9 @@ Route::middleware('auth:sanctum')->group(function () {
     // Reviews: eligibility and ownership are enforced by the controller/service.
     Route::get('/my-reviews', [ReviewController::class, 'index']);
     Route::middleware(EnsureAccountNotBlocked::class)->group(function () {
+        Route::get('/bookings/{booking}/meeting', [OnlineMeetingController::class, 'show'])->whereNumber('booking');
+        Route::post('/bookings/{booking}/meeting/join', [OnlineMeetingController::class, 'join'])->whereNumber('booking');
+        Route::post('/bookings/{booking}/meeting/end', [OnlineMeetingController::class, 'end'])->whereNumber('booking');
         Route::post('/reports', [UserReportController::class, 'store']);
         Route::post('/bookings/{booking}/review', [ReviewController::class, 'storeSpecialist']);
         Route::post('/groups/{group}/reviews', [ReviewController::class, 'storeGroup']);

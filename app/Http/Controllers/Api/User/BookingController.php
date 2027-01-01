@@ -12,11 +12,12 @@ use Illuminate\Support\Facades\DB;
 use App\Models\Payment;
 use App\Services\StripeRefundService;
 use App\Services\ReviewEligibilityService;
+use App\Services\OnlineMeetingService;
 use Illuminate\Support\Facades\Log;
 class BookingController extends Controller
 {
 
-    public function index(Request $request, ReviewEligibilityService $eligibility)
+    public function index(Request $request, ReviewEligibilityService $eligibility, OnlineMeetingService $meetings)
     {
         $validated = $request->validate([
             'per_page' => ['nullable', 'integer', 'min:1', 'max:50'],
@@ -34,7 +35,8 @@ class BookingController extends Controller
             ->paginate($validated['per_page'] ?? 10)
             ->appends($request->query());
 
-        $bookings->getCollection()->each(function (Booking $booking) use ($eligibility, $request): void {
+        $bookings->getCollection()->each(function (Booking $booking) use ($eligibility, $meetings, $request): void {
+            $booking->setAttribute('meetingEligibility', $meetings->eligibility($request->user(), $booking));
             $booking->setAttribute('reviewEligibility', $eligibility->bookingEligibility($request->user(), $booking));
             // The relation is loaded only for the eligibility decision.
             $booking->unsetRelation('review');
@@ -250,6 +252,8 @@ class BookingController extends Controller
 
         $booking = $result['booking'];
         $payment = $result['payment'];
+
+        app(OnlineMeetingService::class)->closeAfterCancellation($booking);
 
         if ($payment && $payment->status === 'succeeded') {
             app(StripeRefundService::class)->refund($payment);

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import SpecialistLayout from '../../components/layout/SpecialistLayout.jsx'
 import api from '../../services/axios.js'
+import JoinMeetingButton from '../../components/meetings/JoinMeetingButton.jsx'
 import { getConsultationModeLabel } from '../../components/specialists/consultationModes.js'
 
 const statusLabels = {
@@ -202,6 +203,7 @@ function SpecialistBookingDetailsPage() {
                   </div>
                 )}
               </dl>
+              <JoinMeetingButton booking={booking} />
             </section>
 
             <section className="mt-5 rounded-2xl border border-wanas-line bg-white p-5 sm:p-7">

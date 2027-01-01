@@ -1,5 +1,5 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
-import { useLayoutEffect, useRef } from 'react'
+import { lazy, Suspense, useLayoutEffect, useRef } from 'react'
 import { useSelector } from 'react-redux'
 import Home from '../pages/Home.jsx'
 import SpecialistsPage from '../pages/SpecialistsPage.jsx'
@@ -48,6 +48,8 @@ import AdminEventsPage from '../pages/admin/AdminEventsPage.jsx'
 import AdminPaymentsPage from '../pages/admin/AdminPaymentsPage.jsx'
 import AdminReportsPage from '../pages/admin/AdminReportsPage.jsx'
 import AdminProfilePage from '../pages/admin/AdminProfilePage.jsx'
+
+const OnlineMeetingPage = lazy(() => import('../pages/OnlineMeetingPage.jsx'))
 
 function ProtectedPage({ children, allowedRoles, loginPath = '/login' }) {
   const location = useLocation()
@@ -121,6 +123,7 @@ function AppRoutes() {
       <Route path="/account/profile" element={<ProtectedPage><ProfilePage /></ProtectedPage>} />
       <Route path="/account/member/groups" element={<ProtectedPage allowedRoles={['member']}><MyGroupsPage /></ProtectedPage>} />
       <Route path="/account/member/events" element={<ProtectedPage allowedRoles={['member']}><MyEventsPage /></ProtectedPage>} />
+      <Route path="/bookings/:id/meeting" element={<ProtectedPage><Suspense fallback={<p className="p-8 text-center text-wanas-muted" role="status">جاري تحميل الاستشارة...</p>}><OnlineMeetingPage /></Suspense></ProtectedPage>} />
       <Route path="/account/member/bookings" element={<ProtectedPage allowedRoles={['member']}><MyBookingsPage /></ProtectedPage>} />
       <Route path="/account/member/facilitator-application" element={<ProtectedPage allowedRoles={['member', 'facilitator']}><FacilitatorApplicationPage /></ProtectedPage>} />
       <Route path="/member/dashboard" element={<ProtectedPage allowedRoles={['member']}><MemberDashboard /></ProtectedPage>} />

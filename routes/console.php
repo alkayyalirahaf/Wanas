@@ -10,3 +10,4 @@ Artisan::command('inspire', function () {
 
 Schedule::command('payments:expire')->everyMinute();
 Schedule::command('bookings:complete')->everyMinute();
+Schedule::command('meetings:reconcile')->everyMinute()->withoutOverlapping();

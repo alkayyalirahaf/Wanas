@@ -6,13 +6,14 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Services\StripeRefundService;
+use App\Services\OnlineMeetingService;
 use Stripe\PaymentIntent;
 use Illuminate\Support\Facades\Log;
 use App\Models\Payment;
 use App\Models\SpecialistSlot;
 class BookingController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request, OnlineMeetingService $meetings)
     {
         // Validate filters
         $filters = $request->validate([
@@ -65,13 +66,19 @@ class BookingController extends Controller
             ->paginate($perPage)
             ->appends($request->query());
 
+        $bookings->getCollection()->each(function ($booking) use ($request, $specialist, $meetings) {
+            $booking->setRelation('specialist', $specialist);
+            $booking->setAttribute('meetingEligibility', $meetings->eligibility($request->user(), $booking));
+            $booking->unsetRelation('specialist');
+        });
+
         return response()->json([
             'status' => 'success',
             'data' => $bookings,
         ], 200);
     }
 
-    public function show(Request $request, $id)
+    public function show(Request $request, $id, OnlineMeetingService $meetings)
     {
         // Get the logged-in specialist's profile
         $specialist = $request->user()->specialistProfile;
@@ -96,6 +103,10 @@ class BookingController extends Controller
                 'message' => 'Booking not found.'
             ], 404);
         }
+
+        $booking->setRelation('specialist', $specialist);
+        $booking->setAttribute('meetingEligibility', $meetings->eligibility($request->user(), $booking));
+        $booking->unsetRelation('specialist');
 
         return response()->json([
             'status' => 'success',
@@ -172,6 +183,8 @@ class BookingController extends Controller
 
         $booking = $result['booking'];
         $payment = $result['payment'];
+
+        app(OnlineMeetingService::class)->closeAfterCancellation($booking);
 
         if ($payment && $payment->status === 'succeeded') {
             app(StripeRefundService::class)->refund($payment);

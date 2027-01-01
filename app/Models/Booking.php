@@ -28,6 +28,11 @@ class Booking extends Model
     {
         return $this->hasMany(Payment::class, 'bookingId');
     }
+    public function onlineSession()
+    {
+        return $this->hasOne(OnlineSession::class, 'bookingId');
+    }
+
     public function review()
     {
         return $this->hasOne(Review::class, 'bookingId');

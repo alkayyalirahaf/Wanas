@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import PublicLayout from '../../components/layout/PublicLayout.jsx'
+import JoinMeetingButton from '../../components/meetings/JoinMeetingButton.jsx'
 import BookingReviewActions from '../../components/reviews/BookingReviewActions.jsx'
 import api from '../../services/axios.js'
 import { getConsultationModeLabel } from '../../components/specialists/consultationModes.js'
@@ -242,6 +243,7 @@ function MyBookingsPage() {
 
                       {canCancel && <button className="mt-5 rounded-xl border border-[#B85C52] px-4 py-2.5 font-bold text-[#8F433C] hover:bg-[#FFF4F1]" type="button" onClick={() => { setCancelError(''); setBookingToCancel(booking) }}>إلغاء الموعد</button>}
                       {booking.status === 'Confirmed' && !canCancel && <p className="mt-5 rounded-xl bg-[#FFF5E8] p-3 text-sm leading-6 text-[#8C5A22]" role="status">{!hasValidStart ? 'تعذر التحقق من وقت الموعد، لذلك لا يمكن عرض خيار الإلغاء.' : currentTime === null ? 'جارٍ التحقق من إمكانية إلغاء الموعد…' : 'لا يمكن إلغاء الموعد خلال آخر 24 ساعة من موعد الجلسة.'}</p>}
+                      <JoinMeetingButton booking={booking} />
                       <BookingReviewActions
                         booking={booking}
                         ownReview={ownReviews[String(booking.id)]}

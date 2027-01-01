@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import SpecialistLayout from '../../components/layout/SpecialistLayout.jsx'
 import api from '../../services/axios.js'
+import JoinMeetingButton from '../../components/meetings/JoinMeetingButton.jsx'
 import { getConsultationModeLabel } from '../../components/specialists/consultationModes.js'
 
 const statusLabels = {
@@ -180,12 +181,15 @@ function SpecialistBookingsPage() {
                     </div>
                   </dl>
 
+                  <div className="flex flex-wrap gap-3">
+                  <JoinMeetingButton booking={booking} />
                   <Link
                     className="mt-4 inline-flex min-h-10 items-center rounded-lg border border-wanas-lavender px-4 text-sm font-bold text-wanas-plum hover:border-wanas-coral hover:text-wanas-coral"
                     to={`/specialist/bookings/${booking.id}`}
                   >
                     عرض التفاصيل
                   </Link>
+                  </div>
                 </article>
               )
             })}
